@@ -2,7 +2,7 @@
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://xylxedrolpwmpgmhutqo.supabase.co; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>SlimeVille Stock · ระบบสาขา</title>
-<link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="live.css?v=6"><script src="app.js?v=6" defer></script></head>
+<link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="live.css?v=6"><script src="app.js?v=7" defer></script></head>
 <body>
 <section id="login"><form id="signin">
 <div id="brand"><img src="logo.png" alt="SlimeVille"></div>
@@ -12,8 +12,24 @@
 <label for="password">รหัสผ่าน</label><input id="password" type="password" autocomplete="current-password" required>
 <div id="loginMsg" role="status"></div>
 <button class="primary" id="submitLogin">เข้าสู่ระบบ</button>
+<button type="button" id="forgot">ลืมรหัสผ่าน Admin</button>
 <button type="button" id="setup">เปิดบัญชี Admin ครั้งแรก</button>
 <small>บัญชี Staff สร้างโดย Admin เท่านั้น</small>
+</form>
+<form id="recover" hidden>
+<h1>กู้บัญชี Admin</h1><p>กรอกอีเมลที่ใช้เข้าสู่ระบบ</p>
+<input type="email" id="mail" autocomplete="email" aria-label="อีเมล Admin" required>
+<button class="primary">ส่งลิงก์ตั้งรหัสผ่านใหม่</button>
+<div role="status" id="mailResult"></div>
+<button type="button" id="cancelMail">กลับไปเข้าสู่ระบบ</button>
+</form>
+<form id="change" hidden>
+<h1>ตั้งรหัสผ่านใหม่</h1><p id="account"></p>
+<label>รหัสผ่านใหม่อย่างน้อย 12 ตัวอักษร<input type="password" autocomplete="new-password" id="replacement" minlength="12" required></label>
+<label>ยืนยันรหัสผ่าน<input type="password" autocomplete="new-password" id="repeat" required></label>
+<button class="primary">บันทึกรหัสผ่านใหม่</button>
+<div role="status" id="changeResult"></div>
+<button type="button" id="cancelChange">ยกเลิก</button>
 </form></section>
 <div id="app" hidden>
 <header><div><img src="logo.png" alt="SlimeVille"></div><nav><button id="journalBtn">ประวัติ</button><button id="refresh">รีเฟรช</button><button id="team" hidden>จัดการพนักงาน</button></nav>

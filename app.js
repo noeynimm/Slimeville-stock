@@ -392,3 +392,69 @@ $('journalBtn').onclick=async()=>{
   draw()
  }catch{if(run===journalRun&&journal.open)$('ledger').textContent='โหลดประวัติไม่สำเร็จ กรุณาปิดแล้วเปิดประวัติอีกครั้ง'}
 }
+
+function recoveryUI(){
+ const destination='https://noeynimm.github.io/Slimeville-stock/?v=7'
+ let credential=null
+ const show=id=>{for(const n of ['recover','change','signin'])$(n).hidden=n!==id}
+ const back=message=>{
+  credential=null
+  $('change').reset()
+  $('recover').reset()
+  mode(false)
+  show('signin')
+  $('loginMsg').textContent=message
+ }
+ $('forgot').onclick=()=>{
+  $('mail').value=$('identity').value.includes('@')?$('identity').value.trim():''
+  $('password').value=''
+  $('mailResult').textContent=''
+  show('recover')
+  $('mail').focus()
+ }
+ $('cancelMail').onclick=$('cancelChange').onclick=()=>back('')
+ $('recover').onsubmit=async e=>{
+  e.preventDefault()
+  const submit=$('recover').querySelector('button')
+  submit.disabled=true
+  $('mailResult').textContent='กำลังส่งคำขอ…'
+  try{
+   await call('/auth/v1/recover?redirect_to='+encodeURIComponent(destination),{email:$('mail').value.trim().toLowerCase()},null)
+   $('mailResult').textContent='หากมีบัญชีนี้ โปรดตรวจอีเมลและเปิดลิงก์ล่าสุดเพื่อตั้งรหัสผ่านใหม่'
+  }catch(err){$('mailResult').textContent=err.message==='429'?'ส่งคำขอบ่อยเกินไป กรุณารอก่อนลองใหม่':'ส่งคำขอไม่สำเร็จ กรุณาลองใหม่'}
+  finally{submit.disabled=false}
+ }
+ $('change').onsubmit=async e=>{
+  e.preventDefault()
+  if(!credential)return
+  const password=$('replacement').value
+  if(password!==$('repeat').value){$('changeResult').textContent='รหัสผ่านทั้งสองช่องไม่ตรงกัน';return}
+  if(password.length<12||new TextEncoder().encode(password).length>72){$('changeResult').textContent='ใช้รหัสผ่านอย่างน้อย 12 ตัวอักษรและไม่เกิน 72 ไบต์';return}
+  const btn=$('change').querySelector('button')
+  btn.disabled=$('cancelChange').disabled=true
+  try{
+   const res=await fetch(api+'/auth/v1/user',{method:'PUT',headers:{apikey:key,Authorization:'Bearer '+credential,'Content-Type':'application/json'},body:JSON.stringify({password}),cache:'no-store',signal:AbortSignal.timeout(20000)})
+   if(res.status===401||res.status===403){back('ลิงก์หมดอายุ กรุณาขอลิงก์ใหม่');return}
+   if(!res.ok)throw Error()
+   const token=credential
+   back('เปลี่ยนรหัสผ่านแล้ว กรุณาเข้าสู่ระบบด้วยรหัสใหม่')
+   await call('/auth/v1/logout?scope=global',{},token).catch(()=>{})
+  }catch{$('changeResult').textContent='บันทึกไม่ได้ ลองใช้รหัสใหม่ที่ต่างจากเดิม หรือขอลิงก์ใหม่'}
+  finally{btn.disabled=$('cancelChange').disabled=false}
+ }
+ const params=new URLSearchParams(location.hash.slice(1))
+ if(!params.has('access_token')&&!params.has('error'))return
+ history.replaceState(null,'',location.pathname+location.search)
+ if(params.has('error')){back('ลิงก์ไม่ถูกต้องหรือหมดอายุ กรุณาขอลิงก์ใหม่');return}
+ if(params.get('type')!=='recovery')return
+ const token=params.get('access_token')
+ $('loginMsg').textContent='กำลังตรวจสอบลิงก์…'
+ $('signin').inert=true
+ call('/auth/v1/user',undefined,token).then(user=>{
+  if(!user?.email)throw Error()
+  credential=token
+  $('account').textContent=user.email
+  show('change')
+ }).catch(()=>back('ตรวจสอบลิงก์ไม่ได้ กรุณาขอลิงก์ใหม่')).finally(()=>{$('signin').inert=false})
+}
+recoveryUI()
