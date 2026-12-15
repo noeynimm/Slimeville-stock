@@ -2,7 +2,7 @@
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://xylxedrolpwmpgmhutqo.supabase.co; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>SlimeVille Stock · ระบบสาขา</title>
-<link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="live.css?v=4"><script src="app.js?v=4" defer></script></head>
+<link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="live.css?v=5"><script src="app.js?v=5" defer></script></head>
 <body>
 <section id="login"><form id="signin">
 <div id="brand"><img src="logo.png" alt="SlimeVille"></div>
@@ -18,10 +18,9 @@
 <div id="app" hidden>
 <header><div><img src="logo.png" alt="SlimeVille"></div><nav><button id="refresh">รีเฟรช</button><button id="team" hidden>จัดการพนักงาน</button></nav>
 <select id="branch" aria-label="สาขา"></select><button id="logout">ออกจากระบบ</button></header>
-<section><div><b id="who"></b><h1>สต๊อกสินค้า</h1><small id="stamp"></small></div><button class="primary" id="add" hidden>＋ เพิ่มสินค้าใหม่</button></section>
-<section aria-label="จัดการสต๊อก"><div class="flex"><button class="primary" id="stockOut" type="button">− เบิกใช้</button><button class="primary" id="stockIn" type="button">＋ รับเข้า</button></div></section>
+<section><div><b id="who"></b><h1>สต๊อกสินค้า</h1><small id="stamp"></small></div><button class="primary" id="stockAction" type="button">รับ / เบิกสินค้า</button></section>
 <main id="cards"></main>
-<section><div id="scope"></div><input id="q" type="search" placeholder="ค้นหาชื่อสินค้า หรือ SKU"></section>
+<section><div id="scope"></div><div class="searchTools"><input id="q" type="search" placeholder="ค้นหาชื่อสินค้า หรือ SKU"><button id="add" type="button" hidden>＋ เพิ่มสินค้า</button></div></section>
 <div id="notice" role="status"></div>
 <article id="grid"></article><footer><span id="count"></span><div class="flex"><button id="prev">← ก่อนหน้า</button><button id="next">ถัดไป →</button></div></footer>
 <small>ยอดอ้างอิงจากชีตยังไม่ใช่ยอดพร้อมเบิก · หากข้อมูลขาดหรือมีค่าติดลบ ระบบจะแสดง “ตรวจนับ” แทนยอดรวม</small>
