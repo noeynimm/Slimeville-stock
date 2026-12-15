@@ -27,3 +27,13 @@ main button:nth-child(1){--c:#92c9df}main button:nth-child(2){--c:#b6ddd4}main b
 #grid td:first-child{max-width:420px}
 #grid th{white-space:normal}
 @media(max-width:850px){#grid td:first-child{max-width:none}}
+
+.moves{display:flex;gap:6px;margin-top:6px}
+.moves button{padding:5px 14px;border-radius:10px;font-weight:bold}
+.moves button:first-child,#stockOut{background:#ffdfd4;color:#77301a}
+.moves button:last-child,#stockIn{background:#b6ddd4;color:#134638}
+#stockIn,#stockOut{min-width:118px}
+#stockHint,#afterQty:not(:empty){background:#eff7f6;color:#194f45;padding:12px;border-radius:10px;margin-bottom:12px}
+#stockSave{width:100%}
+#stockSave:disabled{opacity:.5}
+@media(max-width:600px){.moves button{min-height:40px}}

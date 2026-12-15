@@ -127,7 +127,7 @@ function render(){
  const ref=inventory.find(x=>x.on_hand==null&&x.sheet_date&&cols.some(b=>b.code===x.branch))
  $('scope').textContent=cols.length+' จุดเก็บ'+(ref?' · ใช้ยอดชีต '+ref.sheet_date+' เฉพาะช่องที่ยังไม่ยืนยัน':' · ยอดคงเหลือ')
  $('grid').innerHTML=shown.length?'<table><thead><tr><th>รูป / ชื่อสินค้า / SKU</th>'+cols.map(b=>'<th>'+esc(b.code)+(b.central?'<br>คลังกลาง':'')+'</th>').join('')+'<th>รวมคงเหลือ</th></tr></thead><tbody>'+
- shown.slice(from,from+15).map(({p,values,total})=>'<tr><td><div class="itemBlock"><button class="photo" data-sku="'+esc(p.sku)+'" aria-label="รูป '+esc(p.name)+'">'+(me.role==='admin'?'＋ รูป':'ไม่มีรูป')+'</button><div><b>'+esc(p.name)+'</b><small>SKU '+esc(p.sku)+'</small><small>'+esc(p.category)+'</small></div></div></td>'+
+ shown.slice(from,from+15).map(({p,values,total})=>'<tr><td><div class="itemBlock"><button class="photo" data-sku="'+esc(p.sku)+'" aria-label="รูป '+esc(p.name)+'">'+(me.role==='admin'?'＋ รูป':'ไม่มีรูป')+'</button><div><b>'+esc(p.name)+'</b><small>SKU '+esc(p.sku)+'</small><small>'+esc(p.category)+'</small><div class="moves"><button data-move="use" data-item="'+esc(p.sku)+'">เบิก</button><button data-move="in" data-item="'+esc(p.sku)+'">รับ</button></div></div></div></td>'+
  values.map((v,i)=>'<td data-label="'+esc(cols[i].code)+'" class="'+(low(v)?'low':v?.available===0?'zero':'')+'">'+displayQty(v)+(v?.reserved?'<small>จอง '+v.reserved+' · พร้อมจ่าย '+v.available+'</small>':'')+'</td>').join('')+
  '<td data-label="รวมคงเหลือ">'+total+(typeof total==='number'?' '+esc(p.unit):'')+(values.some(v=>v?.on_hand==null&&v?.sheet_date)?'<small class="ref">อ้างอิงชีต</small>':'')+'</td></tr>').join('')+'</tbody></table>':'<p>ไม่พบรายการสินค้า</p>'
  loadPhotos()
@@ -264,42 +264,72 @@ function photoDialog(btn){
  })
 }
 
-function stockDialog(kind){
+function stockDialog(kind,initialSku='',initialBranch=$('branch').value){
  if(!me?.active||!sites.length)return
- const title=kind==='in'?'รับสต๊อก':'เบิกสต๊อก'
+ const title=kind==='in'?'รับเข้า':'เบิกใช้'
  panel(title,`<form id="editor">
- <label>สาขา<select name="branch" required></select></label>
+ <label>สาขาที่ทำรายการ<select name="branch" required></select></label>
  <label>สินค้า<select name="sku" required></select></label>
- <small id="stockHint"></small>
- <label>จำนวน<input name="qty" type="number" min="1" max="2147483647" step="1" required></label>
- <button class="primary">ยืนยัน${title}</button></form>`)
- const form=$('editor'), branch=form.elements.branch, sku=form.elements.sku
- branch.replaceChildren(...sites.map(s=>new Option(s.code,s.code)))
- if($('branch').value)branch.value=$('branch').value
+ <div id="stockHint" role="status"></div>
+ <label id="qtyLabel">จำนวน</label><input id="stockQty" aria-labelledby="qtyLabel" name="qty" type="number" inputmode="numeric" min="1" max="2147483647" step="1" required>
+ <div id="afterQty" aria-live="polite"></div>
+ <button class="primary" id="stockSave">ยืนยันรายการ</button></form>`)
+ const form=$('editor'),branch=form.elements.branch,sku=form.elements.sku,amount=$('stockQty')
+ branch.replaceChildren(new Option('เลือกสาขา',''),...sites.map(s=>new Option(s.code,s.code)))
+ branch.value=initialBranch||(sites.length===1?sites[0].code:'')
+ sku.replaceChildren(new Option('เลือกสินค้า',''),...products.map(p=>new Option(p.name+' · '+p.sku,p.sku)))
+ sku.value=initialSku
  let pending=null
+ const balance=()=>inventory.find(x=>x.branch===branch.value&&x.sku===sku.value)
  function hint(){
-  const v=inventory.find(x=>x.branch===branch.value&&x.sku===sku.value)
-  $('stockHint').textContent=v?.on_hand==null?'ยังไม่ยืนยันยอดเปิด กรุณาติดต่อผู้ดูแล':'พร้อมเบิก '+(v.available??v.on_hand)
+  const v=balance(),unit=products.find(p=>p.sku===sku.value)?.unit||''
+  const opening=v&&v.on_hand==null,allowed=opening&&['admin','manager'].includes(me.role)
+  const n=amount.valueAsNumber
+  $('feedback').textContent=''
+  $('stockHint').textContent=!v?'เลือกสาขาและสินค้า':opening?(allowed?'ยังไม่มียอดเปิด ให้ใส่ยอดที่นับจริงก่อนรายการนี้ แล้วจึงทำรายการแยกอีกครั้ง':'ยังไม่มียอดเปิด กรุณาให้ Admin ตรวจนับก่อน'):'คงเหลือ '+v.on_hand+' '+unit+' · พร้อมเบิก '+v.available+' '+unit
+  amount.min=allowed?'0':'1'
+  $('qtyLabel').textContent=(allowed?'ยอดเปิดที่ตรวจนับจริง':'จำนวน'+title)+(unit?' ('+unit+')':'')
+  $('stockSave').textContent=allowed?'ยืนยันยอดเปิดเท่านั้น':'ยืนยัน'+title
+  const over=v&&!opening&&kind==='use'&&n>v.available
+  const valid=v&&(!opening||allowed)&&Number.isInteger(n)&&n>=Number(amount.min)&&!over&&n<=2147483647
+  $('afterQty').textContent=over?'ยอดพร้อมเบิกไม่เพียงพอ':valid&&!opening?'หลัง'+title+' เหลือ '+(v.on_hand+(kind==='in'?n:-n))+' '+unit:''
+  $('stockSave').disabled=!valid
+  return valid
  }
- function options(){
-  sku.replaceChildren(...products.filter(p=>inventory.some(v=>v.branch===branch.value&&v.sku===p.sku)).map(p=>new Option(p.sku+' · '+p.name,p.sku)))
-  hint()
- }
- branch.onchange=options;sku.onchange=hint;options()
+ branch.onchange=sku.onchange=()=>{amount.value='';hint()}
+ amount.oninput=hint;hint()
  save(async f=>{
-  const qty=Number(f.get('qty')), br=f.get('branch'), item=f.get('sku')
-  const v=inventory.find(x=>x.branch===br&&x.sku===item)
-  if(!v||v.on_hand==null){$('feedback').textContent='ต้องยืนยันยอดเปิดก่อนทำรายการ';return}
-  if(!Number.isInteger(qty)||qty<1||qty>2147483647){$('feedback').textContent='กรุณาระบุจำนวนเต็มที่ถูกต้อง';return}
-  if(kind==='use'&&qty>(v.available??v.on_hand)){$('feedback').textContent='ยอดพร้อมเบิกไม่เพียงพอ';return}
-  const signature=JSON.stringify([kind,br,item,qty])
-  if(pending&&pending.signature!==signature){$('feedback').textContent='กรุณาลองรายการเดิมซ้ำก่อนเปลี่ยนข้อมูล';return}
+  if(!hint())return
+  const v=balance(),br=branch.value,item=sku.value,qty=amount.valueAsNumber
+  const opening=v.on_hand==null
+  const payload={p_kind:opening?'opening':kind,p_branch:br,p_sku:item,p_qty:qty}
+  if(opening)payload.p_reason='ตรวจนับยอดเปิดก่อนทำรายการ'
+  const signature=JSON.stringify(payload)
+  if(pending&&pending.signature!==signature){$('feedback').textContent='กรุณาตรวจยอดล่าสุดก่อนเปลี่ยนรายการ';return}
   if(!pending)pending={signature,id:crypto.randomUUID()}
-  await rpc('post_stock',{p_request:pending.id,p_kind:kind,p_branch:br,p_sku:item,p_qty:qty})
-  pending=null
-  popup.close();await reload()
-  if(me)$('notice').textContent=title+'สำเร็จ · '+item+' จำนวน '+qty
+  for(const el of form.elements)el.disabled=true
+  $('close').disabled=true
+  try{
+   await rpc('post_stock',{p_request:pending.id,...payload})
+  }finally{
+   $('close').disabled=false
+   for(const el of form.elements)el.disabled=false
+  }
+  await reload()
+  if(!me)return
+  if(opening){
+   stockDialog(kind,item,br)
+   $('feedback').textContent='บันทึกยอดเปิดแล้ว กรุณาใส่จำนวน'+title
+  }else{
+   popup.close()
+   $('q').value=item;render()
+   $('notice').textContent=title+'สำเร็จ · '+br+' · '+item+' จำนวน '+qty+' '+products.find(p=>p.sku===item).unit
+  }
  })
 }
 $('stockIn').onclick=()=>stockDialog('in')
 $('stockOut').onclick=()=>stockDialog('use')
+$('grid').addEventListener('click',e=>{
+ const b=e.target.closest('button[data-move]')
+ if(b)stockDialog(b.dataset.move,b.dataset.item)
+})
