@@ -37,3 +37,14 @@ main button:nth-child(1){--c:#92c9df}main button:nth-child(2){--c:#b6ddd4}main b
 #add{flex:none;background:#e2f4ef;border-color:#aad6cb;color:#165342;font-weight:bold}
 #stockAction,#add{min-height:44px;white-space:nowrap}
 @media(max-width:850px){.searchTools{width:100%;gap:7px}#add{padding:9px}}
+
+#journal{width:min(1100px,96vw);max-height:92dvh}
+#journal h2{font-size:20px;margin:0}
+#journal section{margin:0 0 16px}
+#filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+#filters select{padding:10px 6px;margin:4px 0 12px;text-overflow:ellipsis}
+#ledger .tools{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+#ledger .incoming{color:#17624f}#ledger .outgoing{color:#a82e48}
+#ledger td{overflow-wrap:anywhere}
+#ledger .empty{text-align:center;padding:18px;background:#edf6f6;border-radius:12px}
+@media(max-width:850px){#filters{grid-template-columns:repeat(2,minmax(0,1fr))}#journal{padding:14px}#ledger td:first-child{display:flex;gap:12px;align-items:center}#ledger td:first-child small{margin:0}#ledger td:last-child{grid-column:auto}header nav{flex-wrap:wrap;gap:6px}header nav button{padding:8px}}

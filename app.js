@@ -25,6 +25,8 @@ async function rows(path){
 }
 const rpc=(name,args)=>call('/rest/v1/rpc/'+name,args)
 function exit(message=''){
+ $('journal').close()
+ $('ledger').replaceChildren()
  const old=session
  session=me=null
  version++
@@ -333,3 +335,60 @@ function stockDialog(kind='',initialSku='',initialBranch=$('branch').value){
  })
 }
 $('stockAction').onclick=()=>stockDialog()
+
+const journal=$('journal')
+const types={in:'รับเข้า',use:'เบิกใช้',reserve:'จองโอน',send:'ส่งออก',receive:'รับโอน',cancel:'ยกเลิกจอง',adjust:'ปรับยอด',opening:'ยอดเปิด'}
+const thaiDate=new Intl.DateTimeFormat('th-TH',{timeZone:'Asia/Bangkok',day:'numeric',month:'short',year:'numeric'})
+const thaiTime=new Intl.DateTimeFormat('th-TH',{timeZone:'Asia/Bangkok',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'})
+let journalRun=0
+journal.onclose=()=>{journalRun++;$('ledger').replaceChildren()}
+$('journalClose').onclick=()=>journal.close()
+$('journalBtn').onclick=async()=>{
+ const run=++journalRun
+ $('ledger').textContent='กำลังโหลดประวัติ…'
+ journal.showModal()
+ try{
+  const entries=await rows('movements?select=occurred_at,branch,sku,product_name,unit,kind,qty,before_qty,after_qty,actor,actor_name&order=occurred_at.desc,id.desc')
+  if(run!==journalRun||!journal.open||!me)return
+  $('ledger').innerHTML=`<div id="filters">
+   <label>สาขา<select id="jBranch"></select></label>
+   <label>สินค้า / SKU<select id="jProduct"></select></label>
+   <label>ประเภท<select id="jType"></select></label>
+   <label>ผู้ทำรายการ<select id="jActor"></select></label>
+   </div><div class="tools"><small id="jCount" role="status"></small><button id="jReset">ล้างตัวกรอง</button></div>
+   <div id="jResults"></div>
+   <footer><button id="jPrev">← ก่อนหน้า</button><span id="jPage"></span><button id="jNext">ถัดไป →</button></footer>`
+  const source=$('jBranch'),item=$('jProduct'),kind=$('jType'),actor=$('jActor')
+  source.add(new Option('ทุกสาขาที่มีสิทธิ์',''))
+  sites.forEach(b=>source.add(new Option(b.code,b.code)))
+  source.value=$('branch').value
+  item.add(new Option('ทุกสินค้า',''))
+  products.forEach(p=>item.add(new Option(p.name+' · '+p.sku,p.sku)))
+  kind.add(new Option('ไม่รวมยอดเปิด','recent'))
+  kind.add(new Option('ทั้งหมดรวมยอดเปิด',''))
+  Object.entries(types).forEach(([k,v])=>kind.add(new Option(v,k)))
+  actor.add(new Option('ทุกคน',''))
+  const by=e=>e.actor+'|'+e.actor_name
+  const names=new Map(entries.map(e=>[by(e),e.actor_name]))
+  for(const [key,name] of names)actor.add(new Option(name,key))
+  let pageNo=0
+  function draw(){
+   const filtered=entries.filter(e=>(!source.value||source.value===e.branch)&&(!item.value||item.value===e.sku)&&(!actor.value||actor.value===by(e))&&(kind.value==='recent'?e.kind!=='opening':!kind.value||kind.value===e.kind))
+   const pages=Math.max(1,Math.ceil(filtered.length/15))
+   $('jCount').textContent=filtered.length+' รายการ · ล่าสุดก่อน · เวลาไทย'
+   $('jResults').innerHTML=filtered.length?'<table><thead><tr><th>วันที่ / เวลา</th><th>สาขา</th><th>ประเภท</th><th>สินค้า / SKU</th><th>จำนวน</th><th>ผู้ทำรายการ</th><th>ยอดหลังทำรายการ</th></tr></thead><tbody>'+
+    filtered.slice(pageNo*15,pageNo*15+15).map(e=>{
+     const d=new Date(e.occurred_at),sign=['use','send'].includes(e.kind)?'−':['in','receive'].includes(e.kind)?'+':''
+     return '<tr><td>'+thaiDate.format(d)+'<small>'+thaiTime.format(d)+'</small></td><td data-label="สาขา">'+esc(e.branch)+'</td><td data-label="ประเภท" class="'+(sign==='+'?'incoming':sign?'outgoing':'')+'">'+esc(types[e.kind]||e.kind)+'</td><td data-label="สินค้า">'+esc(e.product_name)+'<small>'+esc(e.sku)+'</small></td><td data-label="จำนวน">'+sign+esc(e.qty)+' '+esc(e.unit)+'</td><td data-label="ผู้ทำรายการ">'+esc(e.actor_name)+'</td><td data-label="ยอดหลังทำรายการ">'+esc(e.after_qty)+' '+esc(e.unit)+'</td></tr>'
+    }).join('')+'</tbody></table>':'<p class="empty">ไม่พบรายการตามตัวกรอง</p>'
+   $('jPage').textContent='หน้า '+(pageNo+1)+' / '+pages
+   $('jPrev').disabled=pageNo===0
+   $('jNext').disabled=pageNo+1>=pages
+  }
+  $('filters').onchange=()=>{pageNo=0;draw()}
+  $('jReset').onclick=()=>{source.value=item.value=kind.value=actor.value='';pageNo=0;draw()}
+  $('jPrev').onclick=()=>{pageNo--;draw();journal.scrollTop=0}
+  $('jNext').onclick=()=>{pageNo++;draw();journal.scrollTop=0}
+  draw()
+ }catch{if(run===journalRun&&journal.open)$('ledger').textContent='โหลดประวัติไม่สำเร็จ กรุณาปิดแล้วเปิดประวัติอีกครั้ง'}
+}
