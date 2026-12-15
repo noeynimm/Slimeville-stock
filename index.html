@@ -2,17 +2,16 @@
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://xylxedrolpwmpgmhutqo.supabase.co; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>SlimeVille Stock · ระบบสาขา</title>
-<link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="live.css?v=6"><script src="app.js?v=8" defer></script></head>
+<link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="live.css?v=9"><script src="app.js?v=9" defer></script></head>
 <body>
 <div id="app">
-<header><div><img src="logo.png" alt="SlimeVille"></div><nav><button id="journalBtn">ประวัติ</button><button id="refresh">รีเฟรช</button></nav>
-<select id="branch" aria-label="สาขา"></select></header>
+<header><div><img src="logo.png" alt="SlimeVille"></div><select id="branch" aria-label="สาขา"></select><button id="journalBtn">ประวัติ</button></header>
 <section><div><h1>สต๊อกสินค้า</h1><small id="stamp"></small></div><button class="primary" id="stockAction" type="button">รับ / เบิกสินค้า</button></section>
 <main id="cards"></main>
-<section><div id="scope"></div><div class="searchTools"><input id="q" type="search" placeholder="ค้นหาชื่อสินค้า หรือ SKU"><button id="add" type="button" hidden>＋ เพิ่มสินค้า</button></div></section>
+<section><div id="scope"></div><div class="searchTools"><input id="q" type="search" placeholder="ค้นหาชื่อสินค้า หรือ SKU"><button id="add" type="button">＋ เพิ่มสินค้า</button></div></section>
 <div id="notice" role="status"></div>
-<article id="grid"></article><footer><span id="count"></span><div class="flex"><button id="prev">← ก่อนหน้า</button><button id="next">ถัดไป →</button></div></footer>
-<small>ยอดอ้างอิงจากชีตยังไม่ใช่ยอดพร้อมเบิก · หากข้อมูลขาดหรือมีค่าติดลบ ระบบจะแสดง “ตรวจนับ” แทนยอดรวม</small>
+<article id="grid"></article><footer id="catalogPager" class="pager"></footer>
+<small>ยอดติดลบรวมตามชีต · #NUM! คือข้อผิดพลาดในชีต · ช่องที่มีรายการใหม่แสดงยอดปัจจุบันพร้อมยอดเดิมจากชีต</small>
 </div>
 <dialog id="journal" aria-labelledby="journalTitle">
 <section><h2 id="journalTitle">ประวัติการทำรายการ</h2><button id="journalClose">ปิด</button></section>

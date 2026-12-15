@@ -24,7 +24,7 @@ async function rows(path){
 const rpc=(name,args)=>call('/rest/v1/rpc/'+name,args)
 async function reload(){
  const run=++version
- $('refresh').disabled=true
+
  $('notice').textContent='กำลังโหลดข้อมูล…'
  try{
   const [locations,items,balances]=await Promise.all([
@@ -38,22 +38,39 @@ async function reload(){
   $('stamp').textContent='อัปเดต '+new Date().toLocaleString('th-TH',{timeZone:'Asia/Bangkok'})+' · เวลาไทย'
   $('notice').textContent=''
   reset()
- }catch{if(run===version)$('notice').textContent='โหลดข้อมูลไม่ได้ กรุณากดรีเฟรชอีกครั้ง'}
- finally{$('refresh').disabled=false}
+ }catch{if(run===version)$('notice').textContent='โหลดข้อมูลไม่ได้ กรุณาโหลดหน้าเว็บใหม่'}
+
 }
-$('refresh').onclick=reload
+
 function reset(){page=0;filter=0;$('q').value='';render()}
 $('branch').onchange=reset
 $('q').oninput=()=>{page=0;render()}
-$('prev').onclick=()=>{page--;render()}
-$('next').onclick=()=>{page++;render()}
+let pageSize=100
+function pager(el,count,index,size,change){
+ const last=Math.max(1,Math.ceil(count/size))
+ el.innerHTML=`<span>หน้า</span><button type="button" aria-label="หน้าก่อนหน้า" ${index===0?'disabled':''}>‹</button>
+ <input aria-label="เลขหน้า" type="number" min="1" max="${last}" value="${index+1}" inputmode="numeric">
+ <button type="button" aria-label="หน้าถัดไป" ${index+1>=last?'disabled':''}>›</button>
+ <span>จาก ${last}</span><label>แสดง <select aria-label="จำนวนรายการต่อหน้า">${[20,50,100].map(n=>'<option '+(n===size?'selected':'')+'>'+n+'</option>').join('')}</select> รายการ</label>
+ <span>ทั้งหมด ${count.toLocaleString('th-TH')} รายการ</span>`
+ const [prev,next]=el.querySelectorAll('button'),input=el.querySelector('input')
+ prev.onclick=()=>change(index-1,size)
+ next.onclick=()=>change(index+1,size)
+ input.onchange=()=>{
+  const n=Math.min(last,Math.max(1,Math.trunc(Number(input.value))))
+  if(n!==index+1)change(n-1,size)
+  else input.value=index+1
+ }
+ input.onkeydown=e=>{if(e.key==='Enter')input.blur()}
+ el.querySelector('select').onchange=e=>change(0,Number(e.target.value))
+}
 const quantity=v=>v?.on_hand??v?.sheet_qty??null
 const needsCheck=v=>quantity(v)==null||quantity(v)<0
 function displayQty(v){
  const n=quantity(v)
- if(n===null)return '<span class="check">'+(v?.sheet_date?'ตรวจนับ':'รอตรวจนับ')+'</span>'
- if(n<0)return '<span class="check">'+n+' · ตรวจนับ</span>'
- return String(n)
+ if(n===null)return '<span class="check">'+(v?.sheet_date?'#NUM!':'รอตรวจนับ')+'</span>'
+ if(n<0)return '<span class="check">'+n+'</span>'
+ return String(n)+(v.sheet_qty!=null&&v.on_hand!=null&&v.sheet_qty!==n?'<small class="ref">ชีตเดิม '+v.sheet_qty+'</small>':'')
 }
 function render(){
  const cols=sites.filter(s=>!$('branch').value||s.code===$('branch').value)
@@ -62,22 +79,21 @@ function render(){
  const data=products.map(p=>{
   const values=cols.map(b=>index.get(b.code+'|'+p.sku))
   const pending=values.some(needsCheck)
-  return {p,values,total:pending?'ตรวจนับ':values.reduce((s,x)=>s+quantity(x),0),tags:[true,pending,values.some(low),values.some(x=>!needsCheck(x)&&(x.available??quantity(x))===0)]}
+  return {p,values,total:values.some(x=>quantity(x)==null)?'#NUM!':values.reduce((s,x)=>s+quantity(x),0),tags:[true,pending,values.some(low),values.some(x=>!needsCheck(x)&&(x.available??quantity(x))===0)]}
  })
  $('cards').innerHTML=['สินค้าทั้งหมด','ต้องตรวจนับ','ใกล้หมด','ยอดศูนย์'].map((name,i)=>
   '<button class="'+(filter===i?'on':'')+'"><i>↗</i>'+name+'<strong>'+data.filter(d=>d.tags[i]).length+'</strong><small>SKU</small></button>').join('')
  Array.from($('cards').children).forEach((btn,i)=>btn.onclick=()=>{filter=i;page=0;render()})
  const shown=data.filter(d=>d.tags[filter]&&[d.p.name,d.p.sku].join(' ').toLowerCase().includes($('q').value.trim().toLowerCase()))
- const from=page*15
+ const from=page*pageSize
  const ref=inventory.find(x=>x.on_hand==null&&x.sheet_date&&cols.some(b=>b.code===x.branch))
  $('scope').textContent=cols.length+' จุดเก็บ'+(ref?' · ใช้ยอดชีต '+ref.sheet_date+' เฉพาะช่องที่ยังไม่ยืนยัน':' · ยอดคงเหลือ')
  $('grid').innerHTML=shown.length?'<table><thead><tr><th>รูป / ชื่อสินค้า / SKU</th>'+cols.map(b=>'<th>'+esc(b.code)+(b.central?'<br>คลังกลาง':'')+'</th>').join('')+'<th>รวมคงเหลือ</th></tr></thead><tbody>'+
- shown.slice(from,from+15).map(({p,values,total})=>'<tr><td><div class="itemBlock"><button class="photo" data-sku="'+esc(p.sku)+'" aria-label="รูป '+esc(p.name)+'">'+'＋ รูป'+'</button><div><b>'+esc(p.name)+'</b><small>SKU '+esc(p.sku)+'</small><small>'+esc(p.category)+'</small></div></div></td>'+
+ shown.slice(from,from+pageSize).map(({p,values,total})=>'<tr><td><div class="itemBlock"><button class="photo" data-sku="'+esc(p.sku)+'" aria-label="รูป '+esc(p.name)+'">'+'＋ รูป'+'</button><div><b>'+esc(p.name)+'</b><small>SKU '+esc(p.sku)+'</small><small>'+esc(p.category)+'</small></div></div></td>'+
  values.map((v,i)=>'<td data-label="'+esc(cols[i].code)+'" class="'+(low(v)?'low':v?.available===0?'zero':'')+'">'+displayQty(v)+(v?.reserved?'<small>จอง '+v.reserved+' · พร้อมจ่าย '+v.available+'</small>':'')+'</td>').join('')+
  '<td data-label="รวมคงเหลือ">'+total+(typeof total==='number'?' '+esc(p.unit):'')+(values.some(v=>v?.on_hand==null&&v?.sheet_date)?'<small class="ref">อ้างอิงชีต</small>':'')+'</td></tr>').join('')+'</tbody></table>':'<p>ไม่พบรายการสินค้า</p>'
  loadPhotos()
- $('count').textContent=shown.length+' รายการ · หน้า '+(page+1)+' / '+Math.max(1,Math.ceil(shown.length/15))
- $('prev').disabled=!page;$('next').disabled=from+15>=shown.length
+ pager($('catalogPager'),shown.length,page,pageSize,(p,n)=>{page=p;pageSize=n;render();$('grid').scrollIntoView()})
 }
 
 const popup=$('popup')
@@ -141,8 +157,12 @@ async function loadPhotos(){
  if(!buttons.length)return
  for(const btn of buttons)btn.onclick=()=>photoDialog(btn)
  try{
-  const list=buttons.map(btn=>JSON.stringify(btn.dataset.sku)).join(',')
-  const pics=await call('/rest/v1/product_photos?select=sku,jpeg&sku=in.('+encodeURIComponent(list)+')')
+  const pics=[]
+  for(let i=0;i<buttons.length;i+=20){
+  if(!buttons[0].isConnected)return
+  const list=buttons.slice(i,i+20).map(btn=>JSON.stringify(btn.dataset.sku)).join(',')
+  pics.push(...await call('/rest/v1/product_photos?select=sku,jpeg&sku=in.('+encodeURIComponent(list)+')'))
+  }
   for(const btn of buttons){
    const photo=pics.find(x=>x.sku===btn.dataset.sku)
    if(!photo)continue
@@ -250,7 +270,7 @@ $('journalBtn').onclick=async()=>{
    <label>ผู้ทำรายการ<select id="jActor"></select></label>
    </div><div class="tools"><small id="jCount" role="status"></small><button id="jReset">ล้างตัวกรอง</button></div>
    <div id="jResults"></div>
-   <footer><button id="jPrev">← ก่อนหน้า</button><span id="jPage"></span><button id="jNext">ถัดไป →</button></footer>`
+   <footer class="pager" id="journalPager"></footer>`
   const source=$('jBranch'),item=$('jProduct'),kind=$('jType'),actor=$('jActor')
   source.add(new Option('ทุกสาขา',''))
   sites.forEach(b=>source.add(new Option(b.code,b.code)))
@@ -264,24 +284,22 @@ $('journalBtn').onclick=async()=>{
   const by=e=>e.actor_name
   const names=new Map(entries.map(e=>[by(e),e.actor_name]))
   for(const [key,name] of names)actor.add(new Option(name,key))
-  let pageNo=0
+  let pageNo=0,jSize=100
   function draw(){
    const filtered=entries.filter(e=>(!source.value||e.kind==='create'||source.value===e.branch)&&(!item.value||item.value===e.sku)&&(!actor.value||actor.value===by(e))&&(kind.value==='recent'?e.kind!=='opening':!kind.value||kind.value===e.kind))
-   const pages=Math.max(1,Math.ceil(filtered.length/15))
+
    $('jCount').textContent=filtered.length+' รายการ · ล่าสุดก่อน · เวลาไทย'
    $('jResults').innerHTML=filtered.length?'<table><thead><tr><th>วันที่ / เวลา</th><th>สาขา</th><th>ประเภท</th><th>สินค้า / SKU</th><th>จำนวน</th><th>ผู้ทำรายการ</th><th>ยอดหลังทำรายการ</th></tr></thead><tbody>'+
-    filtered.slice(pageNo*15,pageNo*15+15).map(e=>{
+    filtered.slice(pageNo*jSize,(pageNo+1)*jSize).map(e=>{
      const d=new Date(e.occurred_at),sign=['use','send'].includes(e.kind)?'−':['in','receive'].includes(e.kind)?'+':''
      return '<tr><td>'+thaiDate.format(d)+'<small>'+thaiTime.format(d)+'</small></td><td data-label="สาขา">'+esc(e.branch)+'</td><td data-label="ประเภท" class="'+(sign==='+'?'incoming':sign?'outgoing':'')+'">'+esc(types[e.kind]||e.kind)+'</td><td data-label="สินค้า">'+esc(e.product_name)+'<small>'+esc(e.sku)+'</small></td><td data-label="จำนวน">'+sign+esc(e.qty)+' '+esc(e.unit)+'</td><td data-label="ผู้ทำรายการ">'+esc(e.actor_name)+'</td><td data-label="ยอดหลังทำรายการ">'+esc(e.after_qty)+' '+esc(e.unit)+'</td></tr>'
     }).join('')+'</tbody></table>':'<p class="empty">ไม่พบรายการตามตัวกรอง</p>'
-   $('jPage').textContent='หน้า '+(pageNo+1)+' / '+pages
-   $('jPrev').disabled=pageNo===0
-   $('jNext').disabled=pageNo+1>=pages
+   pager($('journalPager'),filtered.length,pageNo,jSize,(p,n)=>{pageNo=p;jSize=n;draw();journal.scrollTop=0})
   }
   $('filters').onchange=()=>{pageNo=0;draw()}
   $('jReset').onclick=()=>{source.value=item.value=kind.value=actor.value='';pageNo=0;draw()}
-  $('jPrev').onclick=()=>{pageNo--;draw();journal.scrollTop=0}
-  $('jNext').onclick=()=>{pageNo++;draw();journal.scrollTop=0}
+
+
   draw()
  }catch{if(run===journalRun&&journal.open)$('ledger').textContent='โหลดประวัติไม่สำเร็จ กรุณาปิดแล้วเปิดประวัติอีกครั้ง'}
 }

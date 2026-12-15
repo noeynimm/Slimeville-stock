@@ -48,3 +48,13 @@ main button:nth-child(1){--c:#92c9df}main button:nth-child(2){--c:#b6ddd4}main b
 #ledger td{overflow-wrap:anywhere}
 #ledger .empty{text-align:center;padding:18px;background:#edf6f6;border-radius:12px}
 @media(max-width:850px){#filters{grid-template-columns:repeat(2,minmax(0,1fr))}#journal{padding:14px}#ledger td:first-child{display:flex;gap:12px;align-items:center}#ledger td:first-child small{margin:0}#ledger td:last-child{grid-column:auto}header nav{flex-wrap:wrap;gap:6px}header nav button{padding:8px}}
+
+header #branch{margin-left:auto}
+#journalBtn{border-radius:24px;padding:10px 20px}
+.pager{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;align-items:center;color:#334e58;font-size:14px}
+.pager button{background:#edf4f6;border:0;border-radius:7px;font:22px/1 Arial;padding:7px 12px}
+.pager label{display:flex;align-items:center;gap:7px;padding:0 12px;border-inline:1px solid #d3e1e5}
+.pager input,.pager select{width:auto;margin:0;padding:7px 10px;text-align:center;border-radius:7px;font-size:14px}
+.pager input{width:65px;appearance:textfield}
+.pager input::-webkit-inner-spin-button{appearance:none}
+@media(max-width:650px){header #branch{max-width:40%;width:auto}#journalBtn{padding:8px 12px}.pager{justify-content:center;gap:6px}.pager label{border:0;padding:0 4px}}
