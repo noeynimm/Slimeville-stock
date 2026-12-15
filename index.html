@@ -2,7 +2,7 @@
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://xylxedrolpwmpgmhutqo.supabase.co; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>SlimeVille Stock · ระบบสาขา</title>
-<link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="live.css?v=2"><script src="app.js?v=2" defer></script></head>
+<link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="live.css?v=2"><script src="app.js?v=3" defer></script></head>
 <body>
 <section id="login"><form id="signin">
 <div id="brand"><img src="logo.png" alt="SlimeVille"></div>
@@ -19,6 +19,7 @@
 <header><div><img src="logo.png" alt="SlimeVille"></div><nav><button id="refresh">รีเฟรช</button><button id="team" hidden>จัดการพนักงาน</button></nav>
 <select id="branch" aria-label="สาขา"></select><button id="logout">ออกจากระบบ</button></header>
 <section><div><b id="who"></b><h1>สต๊อกสินค้า</h1><small id="stamp"></small></div><button class="primary" id="add" hidden>＋ เพิ่มสินค้าใหม่</button></section>
+<section aria-label="จัดการสต๊อก"><div class="flex"><button class="primary" id="stockOut" type="button">เบิกสต๊อก</button><button class="primary" id="stockIn" type="button">รับสต๊อก</button></div></section>
 <main id="cards"></main>
 <section><div id="scope"></div><input id="q" type="search" placeholder="ค้นหาชื่อสินค้า หรือ SKU"></section>
 <div id="notice" role="status"></div>
