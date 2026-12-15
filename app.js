@@ -263,3 +263,43 @@ function photoDialog(btn){
   popup.close();render()
  })
 }
+
+function stockDialog(kind){
+ if(!me?.active||!sites.length)return
+ const title=kind==='in'?'รับสต๊อก':'เบิกสต๊อก'
+ panel(title,`<form id="editor">
+ <label>สาขา<select name="branch" required></select></label>
+ <label>สินค้า<select name="sku" required></select></label>
+ <small id="stockHint"></small>
+ <label>จำนวน<input name="qty" type="number" min="1" max="2147483647" step="1" required></label>
+ <button class="primary">ยืนยัน${title}</button></form>`)
+ const form=$('editor'), branch=form.elements.branch, sku=form.elements.sku
+ branch.replaceChildren(...sites.map(s=>new Option(s.code,s.code)))
+ if($('branch').value)branch.value=$('branch').value
+ let pending=null
+ function hint(){
+  const v=inventory.find(x=>x.branch===branch.value&&x.sku===sku.value)
+  $('stockHint').textContent=v?.on_hand==null?'ยังไม่ยืนยันยอดเปิด กรุณาติดต่อผู้ดูแล':'พร้อมเบิก '+(v.available??v.on_hand)
+ }
+ function options(){
+  sku.replaceChildren(...products.filter(p=>inventory.some(v=>v.branch===branch.value&&v.sku===p.sku)).map(p=>new Option(p.sku+' · '+p.name,p.sku)))
+  hint()
+ }
+ branch.onchange=options;sku.onchange=hint;options()
+ save(async f=>{
+  const qty=Number(f.get('qty')), br=f.get('branch'), item=f.get('sku')
+  const v=inventory.find(x=>x.branch===br&&x.sku===item)
+  if(!v||v.on_hand==null){$('feedback').textContent='ต้องยืนยันยอดเปิดก่อนทำรายการ';return}
+  if(!Number.isInteger(qty)||qty<1||qty>2147483647){$('feedback').textContent='กรุณาระบุจำนวนเต็มที่ถูกต้อง';return}
+  if(kind==='use'&&qty>(v.available??v.on_hand)){$('feedback').textContent='ยอดพร้อมเบิกไม่เพียงพอ';return}
+  const signature=JSON.stringify([kind,br,item,qty])
+  if(pending&&pending.signature!==signature){$('feedback').textContent='กรุณาลองรายการเดิมซ้ำก่อนเปลี่ยนข้อมูล';return}
+  if(!pending)pending={signature,id:crypto.randomUUID()}
+  await rpc('post_stock',{p_request:pending.id,p_kind:kind,p_branch:br,p_sku:item,p_qty:qty})
+  pending=null
+  popup.close();await reload()
+  if(me)$('notice').textContent=title+'สำเร็จ · '+item+' จำนวน '+qty
+ })
+}
+$('stockIn').onclick=()=>stockDialog('in')
+$('stockOut').onclick=()=>stockDialog('use')
