@@ -1,0 +1,16 @@
+body{font-size:16px}#login form{width:min(100%,410px)}#setup{border:none;background:white;color:#23586a}
+#loginMsg,#feedback,#notice{color:#9f3151;margin:10px 0}
+table{border-collapse:collapse;width:100%;font-size:14px;text-align:center}
+td,th{padding:14px 9px;border-bottom:1px solid #e1ecee}
+th{background:#edf4f6}td:first-child,th:first-child{text-align:left;padding-left:18px}
+td:last-child{color:#185651;background:#effaf7;font-weight:bold}
+td small{overflow-wrap:anywhere}#grid{background:white;overflow:auto}
+#grid p{text-align:center;padding:20px}button:disabled{opacity:.45;cursor:default}
+#panel p{padding:10px;background:#eff7f6;border-radius:10px}
+#panel button{margin:5px}#panel input[type=checkbox]{width:auto;margin:8px}
+#panel fieldset{border:1px solid #dce5e5;margin:12px 0;border-radius:12px}
+#panel fieldset label{display:block}
+main button:nth-child(1){--c:#92c9df}main button:nth-child(2){--c:#b6ddd4}main button:nth-child(3){--c:#f4bc47}main button:nth-child(4){--c:#ff76a4}
+#cards button.on{outline:2px solid #6099af}
+#grid .low{color:#995100}#grid .zero{color:#b11155}
+@media(max-width:850px){table,tbody{display:block}thead{display:none}tr{display:grid;grid-template-columns:1fr 1fr;gap:5px;border-bottom:1px solid #dce5eb;padding:12px}td,td:first-child{padding:5px;border:0;text-align:left}td:first-child,td:last-child{grid-column:1/-1}td[data-label]:before{content:attr(data-label);display:block;font-size:12px;color:#506977}td:last-child{border-radius:8px}#scope{font-size:14px}}

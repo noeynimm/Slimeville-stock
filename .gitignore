@@ -1,0 +1,17 @@
+Prototype-prompt.md
+prompt-prototype_V2.md
+security-prompt.md
+.env
+.env.*
+!.env.example
+stock.html
+mobile.html
+preview*.png
+*.lnk
+supabase/.temp/
+supabase/.branches/
+*.pem
+*.key
+Slimeville-plan.md
+private-data/
+*.local.sql
