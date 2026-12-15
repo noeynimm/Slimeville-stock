@@ -102,25 +102,35 @@ $('branch').onchange=reset
 $('q').oninput=()=>{page=0;render()}
 $('prev').onclick=()=>{page--;render()}
 $('next').onclick=()=>{page++;render()}
+const quantity=v=>v?.on_hand??v?.sheet_qty??null
+const needsCheck=v=>quantity(v)==null||quantity(v)<0
+function displayQty(v){
+ const n=quantity(v)
+ if(n===null)return '<span class="check">'+(v?.sheet_date?'ตรวจนับ':'รอตรวจนับ')+'</span>'
+ if(n<0)return '<span class="check">'+n+' · ตรวจนับ</span>'
+ return String(n)
+}
 function render(){
  const cols=sites.filter(s=>!$('branch').value||s.code===$('branch').value)
  const index=new Map(inventory.map(x=>[x.branch+'|'+x.sku,x]))
- const low=x=>x?.available>0&&x.low_at!=null&&x.available<=x.low_at
+ const low=x=>(x?.available??quantity(x))>0&&x.low_at!=null&&(x.available??quantity(x))<=x.low_at
  const data=products.map(p=>{
   const values=cols.map(b=>index.get(b.code+'|'+p.sku))
-  const pending=values.some(v=>v?.on_hand==null)
-  return {p,values,total:pending?'—':values.reduce((s,x)=>s+x.on_hand,0),tags:[true,pending,values.some(low),values.some(x=>x?.available===0)]}
+  const pending=values.some(needsCheck)
+  return {p,values,total:pending?'ตรวจนับ':values.reduce((s,x)=>s+quantity(x),0),tags:[true,pending,values.some(low),values.some(x=>!needsCheck(x)&&(x.available??quantity(x))===0)]}
  })
- $('cards').innerHTML=['สินค้าทั้งหมด','รอตรวจนับ','พร้อมจ่ายใกล้หมด','พร้อมจ่ายหมด'].map((name,i)=>
+ $('cards').innerHTML=['สินค้าทั้งหมด','ต้องตรวจนับ','ใกล้หมด','ยอดศูนย์'].map((name,i)=>
   '<button class="'+(filter===i?'on':'')+'"><i>↗</i>'+name+'<strong>'+data.filter(d=>d.tags[i]).length+'</strong><small>SKU</small></button>').join('')
  Array.from($('cards').children).forEach((btn,i)=>btn.onclick=()=>{filter=i;page=0;render()})
  const shown=data.filter(d=>d.tags[filter]&&[d.p.name,d.p.sku].join(' ').toLowerCase().includes($('q').value.trim().toLowerCase()))
  const from=page*15
- $('scope').textContent='ยอดคงเหลือจริง · '+cols.length+' จุดเก็บ · แจ้งเตือนตามยอดพร้อมจ่ายแต่ละแห่ง'
- $('grid').innerHTML=shown.length?'<table><thead><tr><th>สินค้า / SKU</th>'+cols.map(b=>'<th>'+esc(b.code)+(b.central?'<br>คลังกลาง':'')+'</th>').join('')+'<th>รวมคงเหลือ</th></tr></thead><tbody>'+
- shown.slice(from,from+15).map(({p,values,total})=>'<tr><td><b>'+esc(p.name)+'</b><small>'+esc(p.sku)+' · '+esc(p.category)+'</small></td>'+
- values.map((v,i)=>'<td data-label="'+esc(cols[i].code)+'" class="'+(low(v)?'low':v?.available===0?'zero':'')+'">'+(v?.on_hand??'—')+(v?.reserved?'<small>จอง '+v.reserved+' · พร้อมจ่าย '+v.available+'</small>':'')+'</td>').join('')+
- '<td data-label="รวมคงเหลือ">'+total+' '+esc(p.unit)+'</td></tr>').join('')+'</tbody></table>':'<p>ไม่พบรายการสินค้า</p>'
+ const ref=inventory.find(x=>x.on_hand==null&&x.sheet_date&&cols.some(b=>b.code===x.branch))
+ $('scope').textContent=cols.length+' จุดเก็บ'+(ref?' · ใช้ยอดชีต '+ref.sheet_date+' เฉพาะช่องที่ยังไม่ยืนยัน':' · ยอดคงเหลือ')
+ $('grid').innerHTML=shown.length?'<table><thead><tr><th>รูป / ชื่อสินค้า / SKU</th>'+cols.map(b=>'<th>'+esc(b.code)+(b.central?'<br>คลังกลาง':'')+'</th>').join('')+'<th>รวมคงเหลือ</th></tr></thead><tbody>'+
+ shown.slice(from,from+15).map(({p,values,total})=>'<tr><td><div class="itemBlock"><button class="photo" data-sku="'+esc(p.sku)+'" aria-label="รูป '+esc(p.name)+'">'+(me.role==='admin'?'＋ รูป':'ไม่มีรูป')+'</button><div><b>'+esc(p.name)+'</b><small>SKU '+esc(p.sku)+'</small><small>'+esc(p.category)+'</small></div></div></td>'+
+ values.map((v,i)=>'<td data-label="'+esc(cols[i].code)+'" class="'+(low(v)?'low':v?.available===0?'zero':'')+'">'+displayQty(v)+(v?.reserved?'<small>จอง '+v.reserved+' · พร้อมจ่าย '+v.available+'</small>':'')+'</td>').join('')+
+ '<td data-label="รวมคงเหลือ">'+total+(typeof total==='number'?' '+esc(p.unit):'')+(values.some(v=>v?.on_hand==null&&v?.sheet_date)?'<small class="ref">อ้างอิงชีต</small>':'')+'</td></tr>').join('')+'</tbody></table>':'<p>ไม่พบรายการสินค้า</p>'
+ loadPhotos()
  $('count').textContent=shown.length+' รายการ · หน้า '+(page+1)+' / '+Math.max(1,Math.ceil(shown.length/15))
  $('prev').disabled=!page;$('next').disabled=from+15>=shown.length
 }
@@ -141,7 +151,7 @@ function save(handler){
   const btn=form.querySelector('button')
   btn.disabled=true;$('feedback').textContent='กำลังบันทึก…'
   try{await handler(new FormData(form))}
-  catch(err){$('feedback').textContent=err.message==='duplicate'?'SKU นี้มีอยู่แล้ว':'บันทึกไม่สำเร็จ ตรวจข้อมูลและรีเฟรชก่อนลองใหม่'}
+  catch(err){$('feedback').textContent=err.message==='image'?'ใช้รูป JPG, PNG หรือ WebP ไม่เกิน 8 MB':err.message==='duplicate'?'SKU นี้มีอยู่แล้ว':'บันทึกไม่สำเร็จ ตรวจข้อมูลและรีเฟรชก่อนลองใหม่'}
   finally{btn.disabled=false}
  }
 }
@@ -152,6 +162,7 @@ $('add').onclick=()=>{
  <label>หน่วยสินค้า<input name="unit" required maxlength="30" list="units"></label>
  <label>หมวดหมู่<input name="category" required maxlength="100" list="categories"></label>
  <label>จุดเตือนเริ่มต้นต่อสาขา (ไม่บังคับ)<input name="low" min="0" max="2147483647" type="number" step="1"></label>
+ <label>รูปสินค้า (ไม่บังคับ)<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
  <small>จะสร้างสินค้าในทุกสาขา สถานะรอตรวจนับ</small>
  <button class="primary">เพิ่มสินค้า</button></form>
  <datalist id="units"></datalist><datalist id="categories"></datalist>`)
@@ -159,9 +170,13 @@ $('add').onclick=()=>{
   for(const value of new Set(products.map(p=>p[k])))$(id).append(new Option(value,value))
  }
  save(async f=>{
+  const file=f.get('photo')
+  const jpeg=file?.size?await thumbnail(file):null
   const sku=await rpc('add_product',{p_sku:f.get('sku').trim(),p_name:f.get('name').trim(),p_unit:f.get('unit').trim(),p_category:f.get('category').trim(),p_low:f.get('low')===''?null:Number(f.get('low'))})
+  let failed=false
+  if(jpeg)try{await upload(sku,jpeg)}catch{failed=true}
   popup.close();await reload()
-  if(me){$('q').value=sku;render();$('notice').textContent='เพิ่มสินค้า '+sku+' แล้ว'}
+  if(me){$('q').value=sku;render();$('notice').textContent='เพิ่มสินค้า '+sku+' แล้ว'+(failed?' แต่รูปยังไม่บันทึก กด ＋ รูป เพื่อลองอีกครั้ง':'')}
  })
 }
 $('team').onclick=()=>team()
@@ -201,5 +216,50 @@ function person(a=null,branches=[],reset=false){
   if(f.get('pass')!==f.get('confirm')||new TextEncoder().encode(f.get('pass')||'').length>72){$('feedback').textContent='รหัสผ่านต้องตรงกันและไม่เกิน 72 ไบต์';return}
   const r=await call('/functions/v1/staff-admin',{action,id:a?.id,name:f.get('name'),role:f.get('role'),active:f.has('active'),sites:selected,password:f.get('pass')})
   if(me&&popup.open)await team('บันทึกแล้ว · รหัสพนักงาน '+r.code)
+ })
+}
+
+async function thumbnail(file){
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>8388608)throw Error('image')
+ const source=await createImageBitmap(file).catch(()=>{throw Error('image')})
+ const ratio=Math.min(1,420/Math.max(source.width,source.height))
+ const canvas=document.createElement('canvas')
+ canvas.width=Math.max(1,Math.round(source.width*ratio))
+ canvas.height=Math.max(1,Math.round(source.height*ratio))
+ const ctx=canvas.getContext('2d')
+ ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height)
+ ctx.drawImage(source,0,0,canvas.width,canvas.height);source.close()
+ return canvas.toDataURL('image/jpeg',0.8).split(',')[1]
+}
+async function upload(sku,jpeg){
+ const response=await fetch(api+'/rest/v1/product_photos?on_conflict=sku',{method:'POST',headers:{apikey:key,Authorization:'Bearer '+session.access_token,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates'},body:JSON.stringify({sku,jpeg,changed_at:new Date().toISOString()}),signal:AbortSignal.timeout(20000)})
+ if(!response.ok)throw Error('upload')
+}
+async function loadPhotos(){
+ const buttons=Array.from($('grid').querySelectorAll('.photo'))
+ if(!buttons.length)return
+ for(const btn of buttons)btn.onclick=()=>photoDialog(btn)
+ try{
+  const list=buttons.map(btn=>JSON.stringify(btn.dataset.sku)).join(',')
+  const pics=await call('/rest/v1/product_photos?select=sku,jpeg&sku=in.('+encodeURIComponent(list)+')')
+  for(const btn of buttons){
+   const photo=pics.find(x=>x.sku===btn.dataset.sku)
+   if(!photo)continue
+   const img=new Image();img.src='data:image/jpeg;base64,'+photo.jpeg;img.alt='รูปสินค้า'
+   btn.replaceChildren(img)
+  }
+ }catch{if(buttons[0].isConnected)$('notice').textContent='โหลดรูปไม่สำเร็จ กรุณารีเฟรช'}
+}
+function photoDialog(btn){
+ const sku=btn.dataset.sku
+ const p=products.find(x=>x.sku===sku)
+ panel(p.name+' · '+sku,me.role==='admin'?'<form id="editor"><label>เลือกรูปสินค้า JPG, PNG หรือ WebP ไม่เกิน 8 MB<input type="file" name="file" accept="image/jpeg,image/png,image/webp" required></label><button class="primary">บันทึกรูป</button></form>':'')
+ const img=btn.querySelector('img')?.cloneNode()
+ if(img){img.className='preview';$('panel').prepend(img)}
+ else if(me.role!=='admin')$('panel').textContent='ยังไม่มีรูปสินค้า'
+ if(me.role==='admin')save(async f=>{
+  const jpeg=await thumbnail(f.get('file'))
+  await upload(sku,jpeg)
+  popup.close();render()
  })
 }
