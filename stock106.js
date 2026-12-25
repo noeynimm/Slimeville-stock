@@ -82,8 +82,78 @@ async function refresh(){
  ready=true;render()
  }catch{main.innerHTML='<p role="alert">โหลดข้อมูลไม่ได้ กรุณาตรวจการเชื่อมต่อหรือลงชื่อใหม่</p><button id="retry">โหลดอีกครั้ง</button>';q('#retry').onclick=()=>location.reload()}
 }
+const recoveryHome='https://noeynimm.github.io/Slimeville-stock/'
+function recoveryScreen(title,body){
+ root.querySelector('aside').style.display='none'
+ root.style.display='block'
+ root.style.maxWidth='560px'
+ root.style.margin='30px auto'
+ q('#backtop')?.remove()
+ main.innerHTML='<h2>'+title+'</h2>'+body+'<p role="status" aria-live="polite"></p><a href="./">กลับหน้า SlimeVille Stock</a>'
+}
+function requestReset(message=''){
+ recoveryScreen('ลืมรหัสผ่าน Admin','<form class="panel pad"><label class="full">อีเมล Admin<input type="email" name="email" autocomplete="email" required></label><button class="primary full">ส่งลิงก์ตั้งรหัสผ่านใหม่</button></form><details class="panel pad"><summary>กดลิงก์แล้วเปิดผิดหน้า?</summary><p>คัดลอกลิงก์จากปุ่มในอีเมลล่าสุดที่ยังไม่ได้เปิด วางในช่องนี้เท่านั้น ห้ามส่งให้ผู้อื่น</p><form autocomplete="off"><label class="full">ลิงก์จาก Supabase<input type="password" name="mailLink" autocomplete="off" required></label><button class="primary full">ตรวจสอบลิงก์</button></form></details>')
+ const [mail,manual]=main.querySelectorAll('form'),status=q('[role=status]')
+ status.textContent=message
+ mail.onsubmit=async e=>{
+ e.preventDefault()
+ if(busy)return
+ busy=true
+ const button=mail.querySelector('button')
+ button.disabled=true;status.textContent='กำลังส่ง…'
+ try{
+ await apiCall('/auth/v1/recover?redirect_to='+encodeURIComponent(recoveryHome),{email:mail.elements.email.value.trim()})
+ status.textContent='หากมีบัญชีนี้ โปรดเปิดอีเมลล่าสุดจาก Supabase และตรวจโฟลเดอร์สแปมด้วย'
+ setTimeout(()=>button.disabled=false,60000)
+ }catch{status.textContent='ส่งไม่ได้ โปรดรอสักครู่แล้วลองใหม่';button.disabled=false}
+ finally{busy=false}
+ }
+ manual.onsubmit=async e=>{
+ e.preventDefault()
+ if(busy)return
+ busy=true
+ try{
+ const link=new URL(manual.elements.mailLink.value.trim())
+ manual.reset()
+ const hash=link.searchParams.get('token')
+ if(link.origin!==api||link.pathname!=='/auth/v1/verify'||link.searchParams.get('type')!=='recovery'||!hash)throw Error()
+ const session=await apiCall('/auth/v1/verify',{type:'recovery',token_hash:hash})
+ if(!session?.access_token)throw Error()
+ await newPassword(session.access_token)
+ }catch{manual.reset();status.textContent='ตรวจสอบลิงก์ไม่ได้ กรุณาขอลิงก์ใหม่และใช้เฉพาะอีเมลล่าสุด'}
+ finally{busy=false}
+ }
+}
+async function newPassword(access){
+ recoveryScreen('ตรวจสอบลิงก์…','')
+ try{
+ const user=await apiCall('/auth/v1/user',null,access)
+ if(!user?.email||!user.email_confirmed_at)throw Error()
+ recoveryScreen('ตั้งรหัสผ่านใหม่','<p id="account"></p><form class="panel pad"><label class="full">รหัสผ่านใหม่อย่างน้อย 12 ตัวอักษร<input name="first" type="password" minlength="12" required autocomplete="new-password"></label><label class="full">ยืนยันรหัสผ่านใหม่<input name="again" type="password" required autocomplete="new-password"></label><button class="primary full">บันทึกรหัสผ่านใหม่</button></form>')
+ q('#account').textContent='ตรวจสอบว่าเป็นบัญชีของคุณ · '+user.email
+ const form=q('main form'),status=q('[role=status]')
+ form.onsubmit=async e=>{
+ e.preventDefault()
+ if(busy)return
+ const password=form.elements.first.value
+ if(password!==form.elements.again.value){status.textContent='รหัสผ่านทั้งสองช่องไม่ตรงกัน';return}
+ if(new TextEncoder().encode(password).length>72){status.textContent='รหัสผ่านยาวเกิน 72 ไบต์';return}
+ busy=true
+ try{
+ const saved=await apiCall('/auth/v1/user',{password},access,'PUT')
+ if(saved?.id!==user.id)throw Error()
+ form.reset()
+ recoveryScreen('ตั้งรหัสผ่านแล้ว','<p>กลับหน้าเว็บ เลือก “เข้าสู่ระบบ Admin” แล้วใช้รหัสผ่านใหม่</p>')
+ await apiCall('/auth/v1/logout?scope=global',{},access).catch(()=>{})
+ access=''
+ }catch{status.textContent='บันทึกไม่ได้ กรุณาใช้รหัสผ่านที่ต่างจากเดิม หรือลองขอลิงก์ใหม่'}
+ finally{busy=false}
+ }
+ }catch{requestReset('ลิงก์หมดอายุหรือไม่ถูกต้อง กรุณาขอลิงก์ใหม่')}
+}
 function login(){
  main.innerHTML='<h2>Admin</h2><p>ยืนยันบัญชีผู้ดูแลเพื่อจัดการข้อมูล</p><form class="panel pad"><label class="full">อีเมล<input type="email" name="email" required autocomplete="username"></label><label class="full">รหัสผ่าน<input name="password" type="password" required autocomplete="current-password"></label><div role="alert" class="full"></div><button class="primary">เข้าสู่ระบบ Admin</button><button type="button" data-go="0">กลับ Dashboard</button></form>'
+ main.insertAdjacentHTML('beforeend','<p><a href="?recover=1">ลืมรหัสผ่าน Admin</a></p>')
  const form=q('main form')
  form.onsubmit=async e=>{
  e.preventDefault();if(busy)return;busy=true
@@ -591,5 +661,10 @@ else if(x.stage!==undefined){const o=orders[x.stage];return commit(el,{kind:'adv
 else return
 render();save()})
 function save(){}
-refresh()
+const authFragment=new URLSearchParams(location.hash.slice(1)),query=new URLSearchParams(location.search)
+let access=authFragment.get('access_token'),failure=authFragment.has('error')||query.has('error')
+if(access||failure||authFragment.has('refresh_token'))window.history.replaceState(null,'',location.pathname)
+if(access&&authFragment.get('type')==='recovery'){newPassword(access);access='';authFragment.delete('access_token');authFragment.delete('refresh_token')}
+else if(failure||query.has('recover')||query.has('code'))requestReset(failure?'ลิงก์ไม่ถูกต้องหรือหมดอายุ กรุณาขอใหม่':'')
+else refresh()
 })()
