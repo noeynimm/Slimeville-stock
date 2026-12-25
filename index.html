@@ -1,21 +1,127 @@
-<!doctype html>
-<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://xylxedrolpwmpgmhutqo.supabase.co; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>SlimeVille Stock · ระบบสาขา</title>
-<link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="live.css?v=9"><script src="app.js?v=9" defer></script></head>
-<body>
-<div id="app">
-<header><div><img src="logo.png" alt="SlimeVille"></div><select id="branch" aria-label="สาขา"></select><button id="journalBtn">ประวัติ</button></header>
-<section><div><h1>สต๊อกสินค้า</h1><small id="stamp"></small></div><button class="primary" id="stockAction" type="button">รับ / เบิกสินค้า</button></section>
-<main id="cards"></main>
-<section><div id="scope"></div><div class="searchTools"><input id="q" type="search" placeholder="ค้นหาชื่อสินค้า หรือ SKU"><button id="add" type="button">＋ เพิ่มสินค้า</button></div></section>
-<div id="notice" role="status"></div>
-<article id="grid"></article><footer id="catalogPager" class="pager"></footer>
-<small>ยอดติดลบรวมตามชีต · #NUM! คือข้อผิดพลาดในชีต · ช่องที่มีรายการใหม่แสดงยอดปัจจุบันพร้อมยอดเดิมจากชีต</small>
+<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://xylxedrolpwmpgmhutqo.supabase.co; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'"><script defer src="stock106.js?v=106"></script><title>SlimeVille • Stock V10.6</title><style>body{margin:0 auto;max-width:1440px}button:disabled{opacity:.5}#sv10{min-height:100vh}</style><style>
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap');
+#sv10{background:white;color:#18364a;color-scheme:light;font:14px Fredoka,'IBM Plex Sans Thai',sans-serif;border:1px solid #dfebed;border-radius:20px;overflow:hidden;display:grid;grid-template-columns:185px minmax(0,1fr);--r:16px}
+#sv10 *{box-sizing:border-box;min-width:0}
+#sv10 aside{background:#f2faf8;padding:15px 11px}
+#sv10 img{width:116px;height:65px;object-fit:cover;display:block;margin:0 auto 16px}
+#sv10 :is(button,select,input){font:inherit;color:inherit;border-radius:12px;background:white;padding:9px 12px;border:1px solid #d8e6eb;max-width:100%;min-height:42px}
+#sv10 button{font-weight:500;cursor:pointer;display:flex;gap:9px;align-items:center}
+#sv10 button:hover{filter:brightness(.96)}
+#sv10 nav button{width:100%;background:transparent;border:0;margin:2px 0;text-align:left}
+#sv10 nav button.active{background:#b5dbd2;font-weight:600}
+#sv10 nav small{display:block;margin:18px 12px 6px;letter-spacing:1.5px;font-size:10px}
+#sv10 main{padding:26px 24px}
+#sv10 .line{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between}
+#sv10 h2{font:700 29px Fredoka,sans-serif;letter-spacing:-.6px;margin:0}
+#sv10 h3{font:600 17px Fredoka,'IBM Plex Sans Thai',sans-serif;margin:0}
+#sv10 small{font-size:12px;color:#526e80;font-weight:400}
+#sv10 .primary{background:#f3bd48;border:0;font-weight:600}
+#sv10 .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:21px 0}
+#sv10 .tiles button{display:block;text-align:left;padding:14px;border:0;border-radius:var(--r);font-size:13px}
+#sv10 .tiles strong{display:block;font-size:31px;margin-top:8px}
+#sv10 .tiles [aria-pressed=true]{box-shadow:inset 0 0 0 2px #5f99af}
+#sv10 .panel{border:1px solid #dfeaec;border-radius:var(--r);overflow:hidden;margin-top:16px}
+#sv10 .pad{padding:15px}
+#sv10 .row{display:grid;grid-template-columns:minmax(140px,2fr) repeat(5,1fr);align-items:center;padding:12px;gap:5px;text-align:center;border-top:1px solid #e6eef0;font-variant-numeric:tabular-nums}
+#sv10 .row>*:first-child{text-align:left;overflow-wrap:anywhere}
+#sv10 .head{background:#f1f7f9;font-size:11px}
+#sv10 .pill{padding:4px 9px;background:#d3e8e1;border-radius:20px;font-size:12px}
+#sv10 .thumb{display:grid;place-items:center;width:36px;height:39px;border-radius:11px;flex:none}
+#sv10 .pair{display:flex;gap:9px;align-items:center}
+#sv10 .mini,#sv10 .menu{display:none}
+#sv10 form{display:grid;gap:15px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#sv10 label{display:grid;gap:5px}
+#sv10 .full{grid-column:1/-1}
+#sv10 .notice{background:#f2faf8;padding:12px;border-radius:12px;margin:14px 0}
+@media(max-width:910px){#sv10{display:block}#sv10 aside{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:8px 16px}#sv10 img{margin:0;width:90px;height:49px}#sv10 nav{display:none;width:100%}#sv10 nav.open,#sv10 .menu{display:block}}
+@media(max-width:700px){#sv10 main{padding:16px 12px}#sv10 .tiles{grid-template-columns:1fr 1fr}#sv10 .row{display:flex;flex-wrap:wrap;justify-content:space-between}#sv10 .row .pair{width:100%}#sv10 .mini{display:block;font-size:10px}#sv10 .head{display:none}#sv10 form{grid-template-columns:1fr}#sv10 :is(input,select,button){min-height:44px}#sv10 input,#sv10 select{font-size:16px}}
+</style>
+<style>
+#sv10 nav button{padding:8px;align-items:flex-start}
+#sv10 nav button small{font:400 12px 'IBM Plex Sans Thai',sans-serif;letter-spacing:0;margin:2px 0 0}
+#sv10 .pair b{font:500 15px 'IBM Plex Sans Thai',sans-serif}
+#sv10 .pr{display:grid;grid-template-columns:1.3fr 1fr .8fr;gap:14px;align-items:center;border-top:1px solid #e2ecee;padding:14px;overflow-wrap:anywhere}
+#sv10 .pr .pill{text-align:center;padding:7px}
+#sv10 time{display:block;color:#396b78;font-size:13px;margin-top:5px}
+#sv10 details{overflow-wrap:anywhere}
+#sv10 summary{cursor:pointer;padding:6px;font-weight:500}
+#sv10 .orderline{display:grid;grid-template-columns:1fr 1.4fr 82px auto;gap:8px;align-items:end;background:#f4f9fa;padding:12px;border-radius:14px}
+#sv10 .orderline small{grid-column:1/-1}
+#sv10 .panel{overflow-wrap:anywhere}
+#sv10 [role=alert]{color:#b32750}
+#sv10 .row{grid-template-columns:minmax(170px,2.6fr) repeat(5,1fr)}
+@media(max-width:760px){#sv10 .pr{grid-template-columns:1fr}#sv10 .orderline{grid-template-columns:1fr auto}#sv10 .orderline label:nth-child(-n+2){grid-column:1/-1}#sv10 .row{display:flex;flex-wrap:wrap;justify-content:space-between}#sv10 .row .pair{width:100%}#sv10 .mini{display:block;font-size:10px}#sv10 .head{display:none}}
+</style><style>
+#sv10 #matrix{overflow:auto;max-height:60vh;scrollbar-gutter:stable}
+#sv10 #matrix .row{display:grid;grid-template-columns:minmax(188px,2.3fr) repeat(4,minmax(99px,1fr)) minmax(68px,.7fr);min-width:730px;gap:6px}
+#sv10 #matrix.single .row{min-width:355px}
+#sv10 #matrix .mini{display:none}
+#sv10 #matrix .head{position:sticky;top:0;z-index:3;font-size:16px;font-weight:600;background:#e1f2ef;box-shadow:0 1px #b5dbd2}
+#sv10 #matrix .row>:first-child{position:sticky;left:0;background:white;padding:8px;align-self:stretch}
+#sv10 #matrix .row{padding:0 8px 0 0}
+#sv10 #matrix .head>:first-child{background:#e1f2ef;padding:14px 10px}
+#sv10 #matrix .row>span{overflow-wrap:anywhere}
+#sv10 #backtop{position:fixed;right:16px;bottom:18px;background:#b5dbd2;box-shadow:0 3px 14px #16334925;border:1px solid #92c5ba;z-index:9;border-radius:50%;width:46px;height:46px;justify-content:center;font-size:24px}
+#sv10 main{padding-bottom:80px}
+#sv10 #lines{display:grid;gap:12px}
+#sv10 .orderline{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) 116px auto}
+#sv10 .orderline button:disabled{opacity:.4}
+#sv10 .orderline small{font-size:14px}
+@media(max-width:760px){
+#sv10 .orderline{grid-template-columns:1fr auto}
+#sv10 #matrix .row{grid-template-columns:140px repeat(4,106px) 70px;min-width:672px}
+#sv10 #matrix .head{font-size:15px}
+#sv10 #matrix .thumb{display:none}
+#sv10 #matrix.single .row{min-width:322px;grid-template-columns:140px 106px 56px!important}
+#sv10 #matrix .row>:first-child{box-shadow:2px 0 #e3efef}
+}
+</style><style>
+#sv10 .tabs{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}
+#sv10 .picBtn{flex:none;display:grid;gap:2px;justify-items:center;border:none;padding:3px;background:#f1f8fa}
+#sv10 .picBtn small{font-size:11px}
+#sv10 img.pic,#sv10 .picBtn .thumb{width:48px;height:48px;display:grid;object-fit:contain;border-radius:9px;margin:0}
+#sv10 dialog{color:inherit;width:min(92vw,510px);border:0;border-radius:20px;padding:24px}
+#sv10 dialog::backdrop{background:#18364a66}
+#sv10 .photoBox{background:#f2faf8;border-radius:14px;padding:14px}
+#sv10 .photoBox img{width:120px;height:120px;object-fit:contain}
+#sv10 .photoBox img[hidden]{display:none}
+#sv10 #matrix:not(.single) .row{grid-template-columns:minmax(188px,2.3fr) repeat(var(--count),minmax(108px,1fr)) minmax(68px,.7fr);min-width:calc(278px + var(--count) * 115px)}
+#sv10 #settings .tabs select{flex:1 1 220px}
+#sv10 #settings .tabs input{width:110px}
+#sv10 #preview{max-height:160px;overflow:auto}
+@media(max-width:760px){#sv10 #matrix:not(.single) .row{grid-template-columns:135px repeat(var(--count),108px) 60px;min-width:calc(212px + var(--count) * 114px)}#sv10 #matrix .pair{flex-wrap:wrap}#sv10 #matrix .picBtn{display:flex}#sv10 #matrix .picBtn :first-child{width:28px;height:28px}}
+</style><style>
+#sv10 .itemInfo{display:flex;gap:14px;align-items:center;grid-column:1/-1;overflow-wrap:anywhere}
+#sv10 .itemInfo img,#sv10 .itemInfo .emptyPic{width:88px;height:88px;flex:none;object-fit:contain;margin:0;border-radius:12px;background:white}
+#sv10 .itemInfo .emptyPic{display:grid;place-content:center;color:#526e80;font-size:12px}
+#sv10 .itemInfo small{display:block;margin-top:4px}
+</style><style>
+#sv10 .exportBar{gap:8px;align-items:center;padding:12px;background:#f1faf7;border-radius:14px}
+#sv10 .exportBar button{padding:7px 12px}
+#sv10 .exportBar b{margin-right:6px}
+#sv10 .findWrap{display:grid;gap:4px}
+#sv10 .orderline{align-items:start}
+#sv10 .orderline>button{margin-top:26px}
+#sv10 .hits{background:white;max-height:225px;overflow:auto;border:1px solid #b5dbd2;border-radius:10px}
+#sv10 .hits div{padding:9px 12px;cursor:pointer;overflow-wrap:anywhere;border-bottom:1px solid #e1eded}
+#sv10 .hits small{display:block;font-size:12px}
+#sv10 .hits div:hover,#sv10 .hits [aria-selected=true]{background:#d3e8e1}
+@media(max-width:760px){#sv10 .findWrap{grid-column:1/-1}#sv10 .orderline .find{font-size:16px}}
+</style><style>
+#sv10 .actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#sv10 .actions button{padding:6px;justify-content:center;font-size:13px;min-height:44px}
+#sv10 .actions button:first-child{background:#d3e8e1}
+#sv10 .actions button:nth-child(2){background:#fceda7}
+#sv10 .actions button:last-child{color:#923054}
+@media(min-width:761px){#sv10 .pr{grid-template-columns:1.4fr 1fr 1fr 158px;gap:10px}}
+#sv10 .inactive{color:#943658;background:#f7dee1;border-radius:8px;padding:2px 6px;display:inline-block}
+#sv10 [role=alert]{overflow-wrap:anywhere}
+#sv10 nav #admin{background:#d3e8e1}
+#sv10 .itemInfo{overflow-wrap:anywhere}
+#sv10 .head{overflow-wrap:anywhere}
+#sv10 .notice{overflow-wrap:anywhere}
+</style><div id="sv10" aria-label="SlimeVille Stock">
+<aside><img src="logo.png" alt="SlimeVille"><button class="menu">☰ เมนู</button><nav></nav></aside>
+<main>กำลังโหลดข้อมูล…</main><button id="backtop" aria-label="กลับขึ้นบนสุด" title="กลับขึ้นบนสุด">↑</button>
 </div>
-<dialog id="journal" aria-labelledby="journalTitle">
-<section><h2 id="journalTitle">ประวัติการทำรายการ</h2><button id="journalClose">ปิด</button></section>
-<div id="ledger"></div>
-</dialog>
-<dialog id="popup"><section><b id="heading"></b><button id="close">ปิด</button></section><div id="panel"></div><div role="status" id="feedback"></div></dialog>
-</body></html>
+</html>
