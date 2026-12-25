@@ -151,21 +151,55 @@ async function newPassword(access){
  }
  }catch{requestReset('ลิงก์หมดอายุหรือไม่ถูกต้อง กรุณาขอลิงก์ใหม่')}
 }
+async function acceptAdmin(session){
+ if(!session?.access_token)throw Error()
+ await adminCall({kind:'read'},session.access_token)
+ token=session.access_token
+ clearTimeout(expiry)
+ expiry=setTimeout(()=>location.replace(location.pathname),Math.min(Number(session.expires_in)||1800,1800)*1000)
+ msg='ยืนยันสิทธิ์ Admin แล้ว'
+ await refresh()
+}
+function emailLogin(message=''){
+ main.innerHTML='<h2>เข้าสู่ระบบผ่านอีเมล</h2><p>ใช้บัญชี Admin ที่มีอยู่แล้ว ไม่ต้องเปลี่ยนรหัสผ่าน</p><form class="panel pad"><label class="full">อีเมล Admin<input type="email" name="email" autocomplete="email" required></label><button class="primary full">ส่งลิงก์เข้าสู่ระบบ</button></form><form class="panel pad" autocomplete="off"><h3 class="full">มีอีเมลแล้ว?</h3><small class="full">คัดลอกที่อยู่ลิงก์จากปุ่ม Log In ในอีเมลล่าสุดก่อนเปิด เพื่อเลี่ยงปัญหา localhost อย่าส่งลิงก์ให้คนอื่น</small><label class="full">ลิงก์เข้าสู่ระบบจาก Supabase<input type="password" name="link" autocomplete="off" required></label><button class="primary full">ยืนยันลิงก์และเข้าสู่ระบบ</button></form><p role="status" aria-live="polite"></p><a href="./">กลับหน้าแรก</a>'
+ const [send,verify]=main.querySelectorAll('form'),status=main.querySelector('[role=status]')
+ status.textContent=message
+ send.onsubmit=async e=>{
+ e.preventDefault();if(busy)return
+ busy=true
+ const btn=send.querySelector('button');btn.disabled=true
+ try{
+ await apiCall('/auth/v1/otp?redirect_to='+encodeURIComponent(recoveryHome),{email:send.elements.email.value.trim(),create_user:false})
+ status.textContent='ตรวจอีเมลล่าสุด รวมถึงโฟลเดอร์สแปม'
+ setTimeout(()=>btn.disabled=false,60000)
+ }catch{status.textContent='ส่งลิงก์ไม่ได้ ตรวจอีเมลแล้วลองใหม่อีกครั้งใน 1 นาที';btn.disabled=false}
+ finally{busy=false}
+ }
+ verify.onsubmit=async e=>{
+ e.preventDefault();if(busy)return
+ busy=true
+ try{
+ const url=new URL(verify.elements.link.value.trim())
+ verify.reset()
+ const hash=url.searchParams.get('token')
+ if(url.origin!==api||url.pathname!=='/auth/v1/verify'||!['email','magiclink'].includes(url.searchParams.get('type'))||!hash)throw Error()
+ const session=await apiCall('/auth/v1/verify',{type:'email',token_hash:hash})
+ await acceptAdmin(session)
+ }catch{verify.reset();status.textContent='ตรวจสอบลิงก์หรือสิทธิ์ไม่ได้ กรุณาใช้ลิงก์ Log In ที่ยังไม่เปิดจากอีเมลล่าสุด'}
+ finally{busy=false}
+ }
+}
 function login(){
  main.innerHTML='<h2>Admin</h2><p>ยืนยันบัญชีผู้ดูแลเพื่อจัดการข้อมูล</p><form class="panel pad"><label class="full">อีเมล<input type="email" name="email" required autocomplete="username"></label><label class="full">รหัสผ่าน<input name="password" type="password" required autocomplete="current-password"></label><div role="alert" class="full"></div><button class="primary">เข้าสู่ระบบ Admin</button><button type="button" data-go="0">กลับ Dashboard</button></form>'
- main.insertAdjacentHTML('beforeend','<p><a href="?recover=1">ลืมรหัสผ่าน Admin</a></p>')
+ main.insertAdjacentHTML('beforeend','<p><a href="?email_login=1">เข้าสู่ระบบผ่านลิงก์อีเมล</a></p><p><a href="?recover=1">ลืมรหัสผ่าน Admin</a></p>')
  const form=q('main form')
  form.onsubmit=async e=>{
  e.preventDefault();if(busy)return;busy=true
  try{
- const result=await apiCall('/auth/v1/token?grant_type=password',Object.fromEntries(new FormData(form)))
+ const result=await apiCall('/auth/v1/token?grant_type=password',{email:form.elements.email.value.trim(),password:form.elements.password.value})
  form.reset()
- if(!result?.access_token)throw Error()
- await adminCall({kind:'read'},result.access_token)
- token=result.access_token;clearTimeout(expiry)
- expiry=setTimeout(()=>location.reload(),Math.min(result.expires_in,1800)*1000)
- msg='ยืนยันสิทธิ์ Admin แล้ว';await refresh()
- }catch{form.querySelector('[role=alert]').textContent='เข้าสู่ระบบไม่ได้ กรุณาตรวจสอบบัญชีและสิทธิ์ Admin'}
+ await acceptAdmin(result)
+ }catch{form.querySelector('[role=alert]').textContent='เข้าสู่ระบบไม่ได้ ลองเลือกเข้าสู่ระบบผ่านลิงก์อีเมลด้านล่าง'}
  finally{busy=false}
  }
 }
@@ -665,6 +699,12 @@ const authFragment=new URLSearchParams(location.hash.slice(1)),query=new URLSear
 let access=authFragment.get('access_token'),failure=authFragment.has('error')||query.has('error')
 if(access||failure||authFragment.has('refresh_token'))window.history.replaceState(null,'',location.pathname)
 if(access&&authFragment.get('type')==='recovery'){newPassword(access);access='';authFragment.delete('access_token');authFragment.delete('refresh_token')}
+else if(access&&['magiclink','email'].includes(authFragment.get('type'))){
+ const session={access_token:access,expires_in:authFragment.get('expires_in')}
+ access='';authFragment.delete('access_token');authFragment.delete('refresh_token')
+ acceptAdmin(session).catch(()=>emailLogin('ลิงก์ใช้ไม่ได้หรือบัญชีไม่มีสิทธิ์ Admin'))
+}
+else if(query.has('email_login'))emailLogin()
 else if(failure||query.has('recover')||query.has('code'))requestReset(failure?'ลิงก์ไม่ถูกต้องหรือหมดอายุ กรุณาขอใหม่':'')
 else refresh()
 })()
