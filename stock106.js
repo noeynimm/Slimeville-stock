@@ -33,10 +33,11 @@ async function refresh(){
  ready=false
  main.textContent='กำลังโหลดข้อมูลจาก Supabase…'
  try{
- const [loc,items,balances,photos,events,options,docs,people,members]=await Promise.all([
+ const [loc,items,balances,photos,events,options,docs,people,members,publicOrders]=await Promise.all([
  all('branches?order=central.desc,code'),all('products?order=added_at.asc.nullsfirst,sku'),all('inventory?order=branch,sku'),
  all('product_photos?select=sku,jpeg&order=sku'),all('rpc/desk_history?order=occurred_at.desc,id.desc'),all('catalog_options?order=label'),
- token?adminCall({kind:'read'}):[],token?all('staff?select=id,display_name,staff_code,role,active&order=staff_code',token):[],token?all('memberships?order=staff_id,branch',token):[]])
+ token?adminCall({kind:'read'}):[],token?all('staff?select=id,display_name,staff_code,role,active&order=staff_code',token):[],token?all('memberships?order=staff_id,branch',token):[],
+ all('rpc/branch_orders?order=created.desc,id.desc')])
  if(!items.length||!loc.length)throw Error()
  const previous=branches[b-1]
  branches.splice(0,branches.length,...loc.map(x=>x.code))
@@ -77,6 +78,12 @@ async function refresh(){
  if(kind==='purchase')purchases.unshift({id,time,...v})
  if(kind==='count')counts.unshift([dateTH(time),v.branch,v.sku,(v.before??'รอนับ')+' → '+v.qty,v.reason,v.sign].join(' · '))
  if(!['create','in','use'].includes(kind)||v.note)record(time,names[kind],v.branch,v.sku,v.previous?.name,v.name,v.code,v.company,v.label,v.reason,v.note,v.sign)
+ }
+ for(const {id,created,body:v} of publicOrders){
+ const route=v.branch+' → '+v.destination
+ const lines=v.items.map(x=>[0,x.qty,[x.name,x.code,'',x.unit]])
+ orders.push([id,route,lines,v.stage,v.sign,dateTH(created),v.events[0].note,v.events])
+ for(const event of v.events)record(event.time,'ใบสั่ง '+id.slice(0,8),route,stages[event.stage],event.sign,event.note)
  }
  history=journal.sort((a,b)=>Date.parse(b[0])-Date.parse(a[0])).map(x=>x[1])
  ready=true;render()
@@ -211,7 +218,7 @@ function commit(form,doc,privileged=true){
  if(form.lastDoc!==signature){form.lastDoc=signature;form.request=crypto.randomUUID()}
  doc.id=form.request
  busy=true;main.inert=true;error.textContent='กำลังบันทึก…'
- const result=doc.kind==='staff'?apiCall('/functions/v1/staff-admin',doc.body,token):privileged?adminCall(doc):apiCall('/rest/v1/rpc/live_submit',{doc})
+ const result=doc.kind==='staff'?apiCall('/functions/v1/staff-admin',doc.body,token):privileged?adminCall(doc):apiCall('/rest/v1/rpc/'+(['order','advance'].includes(doc.kind)?'branch_order':'live_submit'),{doc})
  result.then(async out=>{
  msg='บันทึกสำเร็จ'+(doc.kind==='staff'?' · '+esc(out.code):'')
  if(p===5)p=7
@@ -251,7 +258,7 @@ function postForm(form,v,getImage,error){
  }
  if(p===3&&v.from===v.to)return error('เลือกคนละสาขา')
  const kind=p===3?'order':p===4?'purchase':v.kind==='รับเข้า'?'in':'use'
- return commit(form,{...base,kind,items,branch:v.from,destination:v.to,company:v.company},p!==5)
+ return commit(form,{...base,kind,items,branch:v.from,destination:v.to,company:v.company},p!==5&&p!==3)
 }
 function poList(){
  return purchases.map(o=>'<details class="panel pad"><summary>PO '+esc(o.id.slice(0,8))+' · '+esc(o.company)+' · '+esc(o.branch)+' · '+(o.stage?'รับครบแล้ว':'รอรับ')+'</summary><p>'+esc(dateTH(o.time))+' · '+esc(o.note)+'</p>'+o.items.map(x=>'<p>'+esc(x.code)+' · '+esc(x.name)+' · '+fmt(x.qty)+' '+esc(x.unit)+'</p>').join('')+(o.stage?'':'<button data-receive="'+esc(o.id)+'">ยืนยันรับครบทุกชิ้น</button>')+'</details>').join('')||'<p>ยังไม่มีใบสั่งซื้อ</p>'
@@ -602,16 +609,26 @@ function stockCount(){
 function render(){page=0;
 nav.querySelectorAll('[data-go]').forEach((el,i)=>el.classList.toggle('active',i===p))
 q('#admin').textContent=token?'ออกจาก Admin':'เข้าสู่ระบบ Admin'
-if(!token&&[2,3,4,6,9,10].includes(p))return login()
+if(!token&&[2,4,6,9,10].includes(p))return login()
 let html='<div class="line"><div><h2>'+pages[p]+'</h2><small>'+titles[p]+' · V10.6 · ข้อมูลจริง</small><time></time></div><div class="pair" style="flex-wrap:wrap">'+(p===0?pick('branch',['ทุกสาขา',...branches],b)+btn('รับ / เบิกสินค้า',5):[1,2,3,4,9].includes(p)?btn(add?'ยกเลิก':['','＋ เพิ่มสินค้า','＋ เพิ่มผู้จำหน่าย','＋ สร้างออเดอร์','＋ สร้างใบสั่งซื้อ',,,,,'＋ เพิ่มพนักงาน'][p],99):'')+'</div></div>'+(msg?'<div class="notice" role="status">'+msg+'</div>':'')
 html+='<div id="liveError" role="alert"></div>'
 if(p===0)html+='<div class="notice">ยอดรวมตามสาขาที่เลือก · ยังไม่ยืนยัน '+data.reduce((n,d)=>n+(b?[d.inv[b-1]]:d.inv).filter(v=>v?.on_hand==null).length,0)+' ช่อง ใช้ยอดชีตเดิมในช่องที่มีเครื่องหมาย *</div>'
-if(p===0)html+='<div class="tiles">'+['ทั้งหมด','มีสาขาที่พร้อมใช้','ใกล้หมด','หมดสต๊อก'].map((s,i)=>'<button data-filter="'+i+'" aria-pressed="'+(f===i)+'" style="background:'+colors[i]+'">'+(i===1?'เกินขั้นต่ำ':s)+'<strong>'+data.filter(d=>match(d,i)).length+' <small>SKU</small></strong></button>').join('')+'</div><div class="line"><small>นับ SKU ที่เข้าเกณฑ์อย่างน้อย 1 สาขา · ใช้ขั้นต่ำรายสินค้าและสาขา</small><button data-go="3">'+ic('shopping-basket')+'ออเดอร์ค้าง '+(token?orders.filter(o=>o[3]<4).length:' · Admin')+' ›</button></div>'
+if(p===0)html+='<div class="tiles">'+['ทั้งหมด','มีสาขาที่พร้อมใช้','ใกล้หมด','หมดสต๊อก'].map((s,i)=>'<button data-filter="'+i+'" aria-pressed="'+(f===i)+'" style="background:'+colors[i]+'">'+(i===1?'เกินขั้นต่ำ':s)+'<strong>'+data.filter(d=>match(d,i)).length+' <small>SKU</small></strong></button>').join('')+'</div><div class="line"><small>นับ SKU ที่เข้าเกณฑ์อย่างน้อย 1 สาขา · ใช้ขั้นต่ำรายสินค้าและสาขา</small><button data-go="3">'+ic('shopping-basket')+'ออเดอร์ค้าง '+orders.filter(o=>o[3]<4).length+' ›</button></div>'
 let list=!add&&(p===0||p===1)
 if(list)html+='<div class="panel"><div class="line pad"><h3>'+(p?'สินค้า':'ยอดคงเหลือ')+'</h3>'+pick('cat',cats())+sortBox()+(p===1?pick('visibility',['ทุกสถานะ','เปิดใช้งาน','ปิดใช้งาน']):'')+'<input name="search" placeholder="ค้นหาชื่อสินค้า / SKU"></div>'+(!p?'<div id="matrix" class="'+(b?'single':'')+'" tabindex="0" aria-label="ยอดคงเหลือแยกสาขา"><div class="row head" '+(b?'style="grid-template-columns:2fr 1fr 1fr"':'')+'><b>สินค้า / SKU</b>'+(b?[branches[b-1]]:branches).map(v=>'<span>'+esc(v)+'</span>').join('')+'<b>รวม</b></div>':'')+'<div id="svrows"></div>'+(p?'':'</div>')+'<div class="line pad" id="pager"></div></div>'
 const line=s=>'<div class="panel pad">'+s+'</div>'
 if(p===7)html+='<div class="tabs">'+pick('location',['ทุกสาขา',...branches])+pick('journalKind',['ทุกประเภท',...new Set(Object.values(names))])+'<input type="search" name="journalSearch" placeholder="ชื่อสินค้า / SKU / ผู้ทำรายการ"></div>'
-if(!add&&p===3)html+=orders.map(([id,path,lines,status,sign,date,note],i)=>line('<details><summary>'+id+'　<span class="pill" style="background:'+['#FCEDA7','#B7D3DF','#FFCC8B','#F4C8E3','#B5DBD2'][status]+'">'+stages[status]+'</span>　'+lines.length+' รายการ · ดูรายละเอียด</summary><p>'+date+' · '+esc(sign)+'</p>'+lines.map(([ix,n,d])=>'<div class="line pad">'+product(d)+'<b>'+fmt(n)+' '+esc(d[3])+'</b></div>').join('')+'<p>หมายเหตุ · '+esc(note||'—')+'</p></details><p>'+esc(path)+'</p>'+(status<4?'<div class="line"><input aria-label="หมายเหตุสถานะ" placeholder="หมายเหตุ"><button data-stage="'+i+'">'+['เริ่มจัด','จัดเสร็จ','ส่งสินค้า','ยืนยันรับ'][status]+'</button></div>':''))).join('')
+if(p===3)html+='<div class="notice">ทุกคนที่มีลิงก์เห็นชื่อและหมายเหตุในใบสั่ง กรุณาใช้ชื่อเล่นและไม่ใส่ข้อมูลส่วนตัว · จองเมื่อสั่ง ตัดยอดเมื่อส่ง เพิ่มยอดเมื่อรับครบ</div>'
+if(!add&&p===3){
+ html+='<button id="reloadOrders">โหลดออเดอร์ล่าสุด</button>'
+ if(!orders.length)html+='<p>ยังไม่มีใบสั่งระหว่างสาขา</p>'
+ html+=orders.map(([id,path,lines,status,sign,date,note,events],i)=>{
+ const log=events?events.map(e=>'<p>'+esc(dateTH(e.time))+' · '+stages[e.stage]+' · '+esc(e.sign)+' · '+esc(e.note||'—')+'</p>').join(''):'<p>'+esc(note||'—')+'</p>'
+ const detail=lines.map(([ix,n,d])=>'<div class="line pad">'+product(d)+'<b>'+fmt(n)+' '+esc(d[3])+'</b></div>').join('')
+ const actions=status<4?'<div class="line"><input name="stageSigner" required maxlength="60" aria-label="ลงชื่อผู้ทำรายการ" placeholder="ลงชื่อผู้ทำรายการ *"><input name="stageNote" maxlength="500" aria-label="หมายเหตุสถานะ" placeholder="หมายเหตุ"><button data-stage="'+i+'">'+['เริ่มจัด','จัดเสร็จ','ส่งสินค้า','ยืนยันรับ'][status]+'</button><small role="alert"></small></div>':''
+ return line('<details><summary>'+esc(id.slice(0,8))+'　<span class="pill" style="background:'+['#FCEDA7','#B7D3DF','#FFCC8B','#F4C8E3','#B5DBD2'][status]+'">'+stages[status]+'</span>　'+lines.length+' รายการ · ดูรายละเอียด</summary>'+detail+log+'</details><p>'+esc(path)+' · '+esc(date)+' · '+esc(sign)+'</p>'+actions)
+ }).join('')
+}
 if(!add&&p===2)html+='<div class="line pad"><input name="search" placeholder="ค้นหาบริษัท / เซลส์ / โทร">'+pick('cat',cats())+sortBox()+'</div><div id="suppliers"></div>'
 if(!add&&p===9)html+=staff.map(d=>line(d.map(esc).join(' · '))).join('')
 if(add||p===5){
@@ -683,6 +700,7 @@ if(el.id==='admin'||x.login){
  if(token){const current=token;token='';main.textContent='กำลังออกจากระบบ';fetch(api+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey:publishable,Authorization:'Bearer '+current},keepalive:true}).catch(()=>{});location.reload();return}
  p=el.id==='admin'?0:1;add=false;nav.classList.remove('open');return login()
 }
+if(el.id==='reloadOrders')return refresh()
 if(x.receive&&!confirm('ยืนยันว่าตรวจรับสินค้าครบทุกชิ้นแล้ว และเพิ่มยอดเข้าสต๊อกจริง?'))return
 if(x.receive)return commit(el,{kind:'purchase_receive',order:x.receive})
 if(x.pic!==undefined){p=1;sourceProduct=data[x.pic];mode='edit';add=true;render();q('.photoBox').scrollIntoView();return}
@@ -691,7 +709,12 @@ if(x.act){openAction(x.act,+x.index);return}
 if(x.go!==undefined){editing=-1;sourceProduct=null;mode='';countIndex=-1;if(x.go!=='1'&&x.go!=='99')restoreList=null}
 if(x.go!==undefined){if(x.go==='99')add=!add;else{p=+x.go;add=false;f=0;nav.classList.remove('open')}}
 else if(x.filter!==undefined)f=+x.filter
-else if(x.stage!==undefined){const o=orders[x.stage];return commit(el,{kind:'advance',order:o[0],stage:o[3]+1,note:el.previousElementSibling.value})}
+else if(x.stage!==undefined){
+ const o=orders[x.stage],box=el.parentElement,sign=box.querySelector('[name=stageSigner]').value.trim()
+ if(!sign){box.querySelector('[role=alert]').textContent='กรุณาลงชื่อผู้ทำรายการ';return}
+ if(o[3]>=2&&!confirm((o[3]===2?'ยืนยันส่งและตัดยอดต้นทาง':'ยืนยันรับครบและเพิ่มยอดปลายทาง')+' · '+o[1]+' ?'))return
+ return commit(box,{kind:'advance',order:o[0],stage:o[3]+1,note:box.querySelector('[name=stageNote]').value.trim(),sign},!o[7])
+}
 else return
 render();save()})
 function save(){}
